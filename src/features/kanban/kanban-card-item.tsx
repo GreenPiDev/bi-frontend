@@ -112,7 +112,7 @@ export function KanbanCardItem({
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       className={clsx(
-        'flex h-48 flex-col rounded-lg border border-app-border bg-app-surface p-3 text-left shadow-sm transition',
+        'flex flex-col rounded-lg border border-app-border bg-app-surface p-3 text-left shadow-sm transition',
         draggable ? 'cursor-grab active:cursor-grabbing hover:shadow-md' : 'cursor-pointer',
         isDragging && 'opacity-40',
         isDone && 'opacity-80',
@@ -144,21 +144,23 @@ export function KanbanCardItem({
           </div>
         )}
       </div>
-      {/* Metin alani toplam en cok 4 satir: revize notu varsa aciklama 2 + revize 2,
-          yoksa aciklama 4 satir - kart yuksekligi her durumda ayni kalir. */}
-      <div className="mt-1 flex min-h-0 flex-1 flex-col gap-0.5">
-        <p
-          className={clsx(
-            'break-words text-justify hyphens-auto text-sm text-app-muted',
-            latestNote ? 'line-clamp-2' : 'line-clamp-4',
-          )}
-        >
-          {card.description ? truncateText(card.description, KANBAN_DESCRIPTION_PREVIEW_LIMIT) : ''}
-        </p>
+      {/* Kart yuksekligi icerige gore esner; metin alani yine de toplam en cok 4 satir:
+          revize notu varsa aciklama 2 + revize 2, yoksa aciklama 4 satir. */}
+      <div className="mt-1 flex flex-col gap-0.5">
+        {card.description && (
+          <p
+            className={clsx(
+              'break-words text-left hyphens-auto text-sm text-app-muted',
+              latestNote ? 'line-clamp-2' : 'line-clamp-4',
+            )}
+          >
+            {truncateText(card.description, KANBAN_DESCRIPTION_PREVIEW_LIMIT)}
+          </p>
+        )}
         {latestNote && (
           <p
             className={clsx(
-              'line-clamp-2 break-words text-justify hyphens-auto text-sm',
+              'line-clamp-2 break-words text-left hyphens-auto text-sm',
               latestNote.kind === 'revision'
                 ? 'text-orange-600 dark:text-orange-400'
                 : 'text-emerald-600 dark:text-emerald-400',
