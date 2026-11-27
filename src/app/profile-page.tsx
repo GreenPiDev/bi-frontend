@@ -407,6 +407,7 @@ function ProfileEditForm({
 }
 
 function ChangePasswordForm() {
+  const toast = useToast();
   const changePasswordMutation = useChangePasswordMutation();
   const {
     register: registerField,
@@ -420,7 +421,12 @@ function ChangePasswordForm() {
   const onSubmit = handleSubmit((values) => {
     changePasswordMutation.mutate(
       { currentPassword: values.currentPassword, newPassword: values.newPassword },
-      { onSuccess: () => reset() },
+      {
+        onSuccess: () => {
+          reset();
+          toast.success(tr.profile.passwordSection.success);
+        },
+      },
     );
   });
 
@@ -434,9 +440,6 @@ function ChangePasswordForm() {
       <h2 className="mb-4 text-base font-bold text-app-text">{tr.profile.passwordSection.title}</h2>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <FormError message={apiErrorMessage} />
-        {changePasswordMutation.isSuccess && (
-          <p className="text-sm font-medium text-app-brand">{tr.profile.passwordSection.success}</p>
-        )}
         <PasswordField
           label={tr.profile.passwordSection.currentLabel}
           autoComplete="current-password"
