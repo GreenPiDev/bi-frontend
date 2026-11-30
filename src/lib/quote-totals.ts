@@ -44,6 +44,25 @@ export function formatCurrencyAmount(amount: number, currencyCode: string): stri
   return formatter.format(amount);
 }
 
+const unitPriceFormattersByCurrency = new Map<string, Intl.NumberFormat>();
+
+/** Birim fiyat gosterimi: kullanicinin girdigi ondaliklar yuvarlanmaz (1,035 -> "₺1,035"),
+ * en az 2 basamak gosterilir. Ust sinir DB hassasiyetiyle ayni (Decimal(24,10)). */
+export function formatUnitPrice(amount: number, currencyCode: string): string {
+  const code = currencyCode || 'TRY';
+  let formatter = unitPriceFormattersByCurrency.get(code);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('tr-TR', {
+      style: 'currency',
+      currency: code,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 10,
+    });
+    unitPriceFormattersByCurrency.set(code, formatter);
+  }
+  return formatter.format(amount);
+}
+
 const preciseFormattersByCurrency = new Map<string, Intl.NumberFormat>();
 
 /** formatCurrencyAmount'un en fazla 4 ondalik basamakli hali - teklif maliyet tab'i (WAC

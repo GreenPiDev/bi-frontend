@@ -74,6 +74,7 @@ import {
   getQuoteCurrencyTotals,
   groupQuoteItemTotals,
   quoteGrandTotalDisplay,
+  formatUnitPrice,
 } from '../lib/quote-totals';
 import { usePageTitle } from '../lib/document-title';
 import { tr } from '../i18n/tr';
@@ -557,7 +558,7 @@ export function QuoteContentBody({
       key: 'unitPrice',
       header: tr.crm.quotes.detail.unitPriceColumn,
       className: 'w-28 whitespace-nowrap text-right text-app-muted',
-      render: (item) => formatCurrencyAmount(Number(item.unitPrice), item.currency),
+      render: (item) => formatUnitPrice(Number(item.unitPrice), item.currency),
     },
     {
       key: 'lineTotal',

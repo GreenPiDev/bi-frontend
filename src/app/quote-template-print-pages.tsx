@@ -6,6 +6,7 @@ import {
   convertTotalsToQuoteCurrency,
   formatCurrencyAmount,
   getQuoteCurrencyTotals,
+  formatUnitPrice,
 } from '../lib/quote-totals';
 import { tr } from '../i18n/tr';
 
@@ -262,7 +263,7 @@ export function buildQuoteTemplatePrintPages(quote: QuoteTemplatePrintDocumentDa
                 <td className="p-3 break-words">{item.product.name}</td>
                 <td className="p-3 whitespace-nowrap text-right">{item.quantity}</td>
                 <td className="p-3 whitespace-nowrap text-right">
-                  {formatCurrencyAmount(Number(item.unitPrice), item.currency)}
+                  {formatUnitPrice(Number(item.unitPrice), item.currency)}
                 </td>
                 <td className="p-3 whitespace-nowrap text-right">{`%${item.vatPct}`}</td>
                 <td className="p-3 whitespace-nowrap text-right">
