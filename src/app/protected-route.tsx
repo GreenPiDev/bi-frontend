@@ -69,7 +69,7 @@ export function ProtectedRoute({
   }
 
   if (!meQuery.data) {
-    // Paylasilan bir link (or. /datasets/e-tablolar/:id) giris yapilmadan acilirsa,
+    // Paylasilan bir link (or. /datasets/spreadsheets/:id) giris yapilmadan acilirsa,
     // giristen sonra ayni sayfaya donulur.
     const target = `${location.pathname}${location.search}`;
     const to = target === '/' ? '/login' : `/login?redirect=${encodeURIComponent(target)}`;

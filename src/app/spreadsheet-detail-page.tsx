@@ -115,7 +115,7 @@ export function SpreadsheetDetailPage() {
   const activeSheet = sheets.find((s) => s.id === activeSheetId) ?? sheets[0];
 
   async function copyLink() {
-    const url = `${window.location.origin}/datasets/e-tablolar/${id}`;
+    const url = `${window.location.origin}/datasets/spreadsheets/${id}`;
     if (await copyToClipboard(url)) toast.success(tr.spreadsheets.detail.linkCopied);
     else toast.error(tr.spreadsheets.detail.linkCopyFailed);
   }

@@ -167,8 +167,8 @@ export function SpreadsheetsListContent() {
         columns={columns}
         data={data?.data ?? []}
         keyField={(s) => s.id}
-        onRowClick={(s) => navigate(`/datasets/e-tablolar/${s.id}`)}
-        getRowHref={(s) => `/datasets/e-tablolar/${s.id}`}
+        onRowClick={(s) => navigate(`/datasets/spreadsheets/${s.id}`)}
+        getRowHref={(s) => `/datasets/spreadsheets/${s.id}`}
         isLoading={spreadsheetsQuery.isPending}
         loadingMessage={tr.spreadsheets.loading}
         emptyMessage={tr.spreadsheets.empty}
@@ -188,7 +188,7 @@ export function SpreadsheetsListContent() {
       {uploadOpen && (
         <SpreadsheetUploadModal
           onClose={() => setUploadOpen(false)}
-          onUploaded={(spreadsheet) => navigate(`/datasets/e-tablolar/${spreadsheet.id}`)}
+          onUploaded={(spreadsheet) => navigate(`/datasets/spreadsheets/${spreadsheet.id}`)}
         />
       )}
 

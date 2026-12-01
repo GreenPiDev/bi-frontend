@@ -250,7 +250,7 @@ function App() {
           }
         />
         <Route
-          path="/datasets/e-tablolar/:id"
+          path="/datasets/spreadsheets/:id"
           element={
             <TenantPageRoute pageKey="spreadsheets">
               <SpreadsheetDetailPage />
