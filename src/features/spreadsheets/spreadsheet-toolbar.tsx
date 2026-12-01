@@ -8,8 +8,8 @@ import type { CellContent } from './spreadsheet-model';
 interface SpreadsheetToolbarProps {
   canEdit: boolean;
   selectionLabel: string;
-  /** Sayfa ici arama kutusu (SpreadsheetSearchBar). */
-  search: ReactNode;
+  /** Arama kutusu, gizli sutun bilgisi gibi secim etiketinin yanindaki araclar. */
+  tools: ReactNode;
   activeCell: CellContent;
   pendingCount: number;
   isSaving: boolean;
@@ -22,7 +22,7 @@ interface SpreadsheetToolbarProps {
 export function SpreadsheetToolbar({
   canEdit,
   selectionLabel,
-  search,
+  tools,
   activeCell,
   pendingCount,
   isSaving,
@@ -52,7 +52,7 @@ export function SpreadsheetToolbar({
           </>
         )}
         <span className="text-sm text-app-muted">{selectionLabel}</span>
-        {search}
+        {tools}
         {canEdit && (
           <div className="ml-auto flex items-center gap-2">
             <span

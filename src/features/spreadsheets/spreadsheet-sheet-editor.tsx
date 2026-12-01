@@ -6,6 +6,7 @@ import { tr } from '../../i18n/tr';
 import type { GridSelection } from './grid-keyboard';
 import { autoFitWidth } from './spreadsheet-columns';
 import { SpreadsheetConflictModal } from './spreadsheet-conflict-modal';
+import { SpreadsheetColumnMenu } from './spreadsheet-column-menu';
 import { SpreadsheetGrid } from './spreadsheet-grid';
 import { SpreadsheetSearchBar } from './spreadsheet-search-bar';
 import {
@@ -17,6 +18,7 @@ import {
 } from './spreadsheet-model';
 import { SpreadsheetToolbar } from './spreadsheet-toolbar';
 import { useSpreadsheetEditor, type CellUpdate } from './use-spreadsheet-editor';
+import { useHiddenColumns } from './use-hidden-columns';
 import { useSpreadsheetSearch } from './use-spreadsheet-search';
 import { useUpdateColumnWidthsMutation } from './use-spreadsheets';
 
@@ -73,10 +75,20 @@ export function SpreadsheetSheetEditor({
   }, [serverCells, drafts, sheet.rowCount, sheet.colCount]);
 
   const range = normalizeRange(selection.anchor, selection.focus);
+  const hiddenColumns = useHiddenColumns({
+    spreadsheetId,
+    sheetId: sheet.id,
+    hiddenCols: sheet.hiddenCols,
+    cols,
+    canEdit,
+    selection,
+    onSelectionChange: setSelection,
+  });
   const search = useSpreadsheetSearch({
     serverCells,
     drafts,
     activeCell: selection.focus,
+    hiddenCols: hiddenColumns.hiddenSet,
     onSelectCell: (cell) => setSelection({ anchor: cell, focus: cell }),
   });
 
@@ -135,7 +147,25 @@ export function SpreadsheetSheetEditor({
       <SpreadsheetToolbar
         canEdit={canEdit}
         selectionLabel={tr.spreadsheets.toolbar.selection(rangeAddress(range))}
-        search={<SpreadsheetSearchBar search={search} />}
+        tools={
+          <>
+            <SpreadsheetSearchBar search={search} />
+            {hiddenColumns.hiddenCount > 0 && (
+              <span className="flex items-center gap-1.5 text-sm text-app-muted">
+                {tr.spreadsheets.grid.hiddenCount(hiddenColumns.hiddenCount)}
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={hiddenColumns.showAll}
+                    className="font-medium text-app-brand hover:underline"
+                  >
+                    {tr.spreadsheets.grid.showAll}
+                  </button>
+                )}
+              </span>
+            )}
+          </>
+        }
         activeCell={editor.getCell(selection.focus.row, selection.focus.col)}
         pendingCount={pendingCount}
         isSaving={editor.isSaving}
@@ -161,12 +191,27 @@ export function SpreadsheetSheetEditor({
           isDraft={isDraft}
           conflicts={editor.conflicts}
           matchKeys={search.matchKeys}
+          hiddenColumns={{
+            set: hiddenColumns.hiddenSet,
+            runs: hiddenColumns.runs,
+            onShowRun: hiddenColumns.showRun,
+            onContextMenu: hiddenColumns.openMenu,
+          }}
           onSelectionChange={setSelection}
           onCommitValue={handleCommitValue}
           onClearSelection={() => updateSelection({ value: null })}
           colWidths={sheet.colWidths}
           onColumnResize={handleColumnResize}
           onColumnAutoFit={handleColumnAutoFit}
+        />
+      )}
+
+      {hiddenColumns.menu && (
+        <SpreadsheetColumnMenu
+          x={hiddenColumns.menu.x}
+          y={hiddenColumns.menu.y}
+          items={hiddenColumns.menu.items}
+          onClose={hiddenColumns.closeMenu}
         />
       )}
 

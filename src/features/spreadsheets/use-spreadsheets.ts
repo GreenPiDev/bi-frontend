@@ -14,8 +14,10 @@ import {
   replaceSpreadsheetFile,
   saveSpreadsheetChanges,
   updateSpreadsheetColumnWidths,
+  updateSpreadsheetHiddenColumns,
   uploadSpreadsheet,
   type SpreadsheetCellChange,
+  type SpreadsheetColumnsState,
   type SpreadsheetColumnsUpdatedEvent,
   type SpreadsheetReplacedEvent,
   type SpreadsheetDetail,
@@ -104,20 +106,26 @@ export function useSaveSpreadsheetChangesMutation(id: string, sheetId: string) {
   });
 }
 
-type ColWidths = Record<string, number>;
-
-function setSheetColWidths(
+function setSheetColumns(
   queryClient: QueryClient,
   id: string,
   sheetId: string,
-  update: (old: ColWidths) => ColWidths,
+  update: (old: SpreadsheetColumnsState) => SpreadsheetColumnsState,
 ) {
   queryClient.setQueryData<SpreadsheetDetail>([...SPREADSHEETS_QUERY_KEY, id], (old) =>
     old
       ? {
           ...old,
           sheets: old.sheets.map((sheet) =>
-            sheet.id === sheetId ? { ...sheet, colWidths: update(sheet.colWidths ?? {}) } : sheet,
+            sheet.id === sheetId
+              ? {
+                  ...sheet,
+                  ...update({
+                    colWidths: sheet.colWidths ?? {},
+                    hiddenCols: sheet.hiddenCols ?? [],
+                  }),
+                }
+              : sheet,
           ),
         }
       : old,
@@ -132,27 +140,50 @@ export function useUpdateColumnWidthsMutation(id: string, sheetId: string) {
     mutationFn: (widths: { col: number; width: number | null }[]) =>
       updateSpreadsheetColumnWidths(id, sheetId, widths),
     onMutate: (widths) =>
-      setSheetColWidths(queryClient, id, sheetId, (old) => {
-        const next = { ...old };
+      setSheetColumns(queryClient, id, sheetId, (old) => {
+        const colWidths = { ...old.colWidths };
         for (const { col, width } of widths) {
-          if (width === null) delete next[String(col)];
-          else next[String(col)] = width;
+          if (width === null) delete colWidths[String(col)];
+          else colWidths[String(col)] = width;
         }
-        return next;
+        return { ...old, colWidths };
       }),
-    onSuccess: (result) => setSheetColWidths(queryClient, id, sheetId, () => result.colWidths),
+    onSuccess: (result) => setSheetColumns(queryClient, id, sheetId, () => result),
+    onError: () => queryClient.invalidateQueries({ queryKey: [...SPREADSHEETS_QUERY_KEY, id] }),
+  });
+}
+
+/** Sutun gizleme/gosterme aninda kaydedilir; ekran iyimser guncellenir. */
+export function useUpdateHiddenColumnsMutation(id: string, sheetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { cols: number[]; hidden: boolean }) =>
+      updateSpreadsheetHiddenColumns(id, sheetId, input),
+    onMutate: ({ cols, hidden }) =>
+      setSheetColumns(queryClient, id, sheetId, (old) => {
+        const set = new Set(old.hiddenCols);
+        for (const col of cols) {
+          if (hidden) set.add(col);
+          else set.delete(col);
+        }
+        return { ...old, hiddenCols: [...set].sort((a, b) => a - b) };
+      }),
+    onSuccess: (result) => setSheetColumns(queryClient, id, sheetId, () => result),
     onError: () => queryClient.invalidateQueries({ queryKey: [...SPREADSHEETS_QUERY_KEY, id] }),
   });
 }
 
 const COLUMNS_UPDATED_EVENT = 'spreadsheets.columns.updated';
 
-/** Baska bir kullanici sutun genisligini degistirince tabloyu acik olan herkese yansir. */
+/** Baska bir kullanici sutun genisligini/gizlemesini degistirince tabloyu acik olan herkese yansir. */
 export function useSpreadsheetColumnsRealtimeSync(id: string) {
   const queryClient = useQueryClient();
   useRealtimeEvent<SpreadsheetColumnsUpdatedEvent>(COLUMNS_UPDATED_EVENT, (event) => {
     if (event.spreadsheetId !== id) return;
-    setSheetColWidths(queryClient, id, event.sheetId, () => event.colWidths);
+    setSheetColumns(queryClient, id, event.sheetId, () => ({
+      colWidths: event.colWidths,
+      hiddenCols: event.hiddenCols ?? [],
+    }));
   });
 }
 

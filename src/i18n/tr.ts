@@ -797,6 +797,15 @@ export const tr = {
       resizeHint:
         'Sürükleyerek genişliği ayarlayın, çift tıklayarak en uzun değere sığdırın. Değişiklik herkes için geçerlidir.',
       resizeError: 'Sütun genişliği kaydedilemedi.',
+      hiddenColumns: (columns: string) => `Gizli sütunlar: ${columns}`,
+      showHiddenColumns: (columns: string) => `Gizli sütunları göster (${columns})`,
+      hideColumn: (column: string) => `${column} sütununu gizle`,
+      hideColumns: (count: number) => `Seçili ${count} sütunu gizle`,
+      showAdjacent: 'Yandaki gizli sütunları göster',
+      hiddenCount: (count: number) => `${count} gizli sütun`,
+      showAll: 'Tümünü göster',
+      hiddenError: 'Sütun gizleme ayarı kaydedilemedi.',
+      columnMenuLabel: 'Sütun işlemleri',
     },
     detail: {
       back: 'E-tablolara dön',

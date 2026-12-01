@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react';
+import { nextVisibleColumn } from './spreadsheet-columns';
 import type { CellPosition } from './spreadsheet-model';
 
 export interface GridSelection {
@@ -11,6 +12,8 @@ interface GridKeyboardOptions {
   rows: number;
   cols: number;
   canEdit: boolean;
+  /** Gizli sutunlar yatay gezinmede atlanir (Excel'deki gibi). */
+  isColHidden?: (col: number) => boolean;
   onSelectionChange: (selection: GridSelection) => void;
   onStartEdit: (initialText?: string) => void;
   onClearSelection: () => void;
@@ -31,10 +34,16 @@ function clamp(value: number, max: number): number {
 export function createGridKeyDownHandler(options: GridKeyboardOptions) {
   const { selection, rows, cols, canEdit } = options;
 
+  const isColHidden = options.isColHidden ?? (() => false);
+
   function move(deltaRow: number, deltaCol: number, extend: boolean) {
+    const { col } = selection.focus;
     const next = {
       row: clamp(selection.focus.row + deltaRow, rows),
-      col: clamp(selection.focus.col + deltaCol, cols),
+      col:
+        deltaCol === 0
+          ? col
+          : (nextVisibleColumn(col, deltaCol > 0 ? 1 : -1, cols, isColHidden) ?? col),
     };
     options.onSelectionChange({ anchor: extend ? selection.anchor : next, focus: next });
   }

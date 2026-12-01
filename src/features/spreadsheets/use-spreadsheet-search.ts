@@ -30,6 +30,8 @@ interface UseSpreadsheetSearchOptions {
   serverCells: ReadonlyMap<string, CellContent>;
   drafts: ReadonlyMap<string, { content: CellContent }>;
   activeCell: CellPosition;
+  /** Gizli sutunlardaki eslesmeler atlanir (gidilecek gorunur hucre yok). */
+  hiddenCols: ReadonlySet<number>;
   onSelectCell: (cell: CellPosition) => void;
 }
 
@@ -37,19 +39,22 @@ export function useSpreadsheetSearch({
   serverCells,
   drafts,
   activeCell,
+  hiddenCols,
   onSelectCell,
 }: UseSpreadsheetSearchOptions) {
+  const visibleMatches = (text: string) =>
+    findMatchingCells(serverCells, drafts, text).filter((m) => !hiddenCols.has(m.col));
   const [query, setQueryState] = useState('');
   const matches = useMemo(
-    () => findMatchingCells(serverCells, drafts, query),
-    [serverCells, drafts, query],
+    () => findMatchingCells(serverCells, drafts, query).filter((m) => !hiddenCols.has(m.col)),
+    [serverCells, drafts, query, hiddenCols],
   );
   const matchKeys = useMemo(() => new Set(matches.map((m) => cellKey(m.row, m.col))), [matches]);
   const activeIndex = matches.findIndex((m) => compare(m, activeCell) === 0);
 
   function setQuery(next: string) {
     setQueryState(next);
-    const target = pickMatch(findMatchingCells(serverCells, drafts, next), activeCell, 1, true);
+    const target = pickMatch(visibleMatches(next), activeCell, 1, true);
     if (target) onSelectCell(target);
   }
 

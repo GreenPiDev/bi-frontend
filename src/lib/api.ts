@@ -5159,6 +5159,14 @@ export interface SpreadsheetSheet {
   colCount: number;
   /** { "<col>": px } - tum kullanicilar icin ortak; tanimsiz sutun varsayilan genislikte. */
   colWidths: Record<string, number>;
+  /** Gizli sutunlar (0-based, artan sirada) - tum kullanicilar icin ortak. */
+  hiddenCols: number[];
+}
+
+/** Sutun gorunum durumu; genislik ve gizleme uclari ikisi de tamamini dondurur. */
+export interface SpreadsheetColumnsState {
+  colWidths: Record<string, number>;
+  hiddenCols: number[];
 }
 
 export interface SpreadsheetSummary {
@@ -5219,10 +5227,9 @@ export interface SpreadsheetCellsUpdatedEvent {
   updatedByName: string;
 }
 
-export interface SpreadsheetColumnsUpdatedEvent {
+export interface SpreadsheetColumnsUpdatedEvent extends SpreadsheetColumnsState {
   spreadsheetId: string;
   sheetId: string;
-  colWidths: Record<string, number>;
   updatedById: string;
 }
 
@@ -5301,9 +5308,21 @@ export function updateSpreadsheetColumnWidths(
   id: string,
   sheetId: string,
   widths: { col: number; width: number | null }[],
-): Promise<{ colWidths: Record<string, number> }> {
+): Promise<SpreadsheetColumnsState> {
   return request(`/spreadsheets/${id}/sheets/${sheetId}/column-widths`, {
     method: 'PATCH',
     body: JSON.stringify({ widths }),
+  });
+}
+
+/** hidden=true -> sutunlari gizle, false -> goster. Aninda kaydedilir, herkese yansir. */
+export function updateSpreadsheetHiddenColumns(
+  id: string,
+  sheetId: string,
+  input: { cols: number[]; hidden: boolean },
+): Promise<SpreadsheetColumnsState> {
+  return request(`/spreadsheets/${id}/sheets/${sheetId}/hidden-columns`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
   });
 }

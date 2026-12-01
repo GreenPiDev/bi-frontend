@@ -8,19 +8,19 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createGridKeyDownHandler, type GridSelection } from './grid-keyboard';
-import { buildColumnLayout, columnAt } from './spreadsheet-columns';
+import { visibleColRange, visibleRowRange } from './grid-viewport';
+import { buildColumnLayout } from './spreadsheet-columns';
 import {
   HEADER_HEIGHT,
   ROW_HEADER_WIDTH,
   ROW_HEIGHT,
   SpreadsheetGridCell,
 } from './spreadsheet-grid-cell';
-import { ColumnHeaders, RowHeaders } from './spreadsheet-grid-headers';
+import { ColumnHeaders, RowHeaders, type GridHiddenColumns } from './spreadsheet-grid-headers';
 import { SpreadsheetCellInput } from './spreadsheet-cell-input';
 import { cellKey, normalizeRange, type CellContent } from './spreadsheet-model';
 import type { CellConflictInfo } from './use-spreadsheet-editor';
 
-const OVERSCAN = 4;
 const FALLBACK_VIEWPORT = { width: 960, height: 480 };
 
 interface EditingState {
@@ -46,22 +46,13 @@ interface SpreadsheetGridProps {
   colWidths?: Record<string, number>;
   onColumnResize?: (col: number, width: number) => void;
   onColumnAutoFit?: (col: number) => void;
+  /** Herkes icin ortak gizli sutunlar (0 genislikle cizilir, gezinmede atlanir). */
+  hiddenColumns?: GridHiddenColumns;
 }
 
 const NO_WIDTHS: Record<string, number> = {};
+const NO_HIDDEN: ReadonlySet<number> = new Set();
 const NO_MATCHES: ReadonlySet<string> = new Set();
-
-function visibleRowRange(offset: number, size: number, count: number) {
-  const first = Math.max(0, Math.floor(offset / ROW_HEIGHT) - OVERSCAN);
-  const last = Math.min(count - 1, Math.ceil((offset + size) / ROW_HEIGHT) + OVERSCAN);
-  return { first, last };
-}
-
-function visibleColRange(offsets: number[], offset: number, size: number, count: number) {
-  const first = Math.max(0, columnAt(offsets, offset) - OVERSCAN);
-  const last = Math.min(count - 1, columnAt(offsets, offset + size) + OVERSCAN);
-  return { first, last };
-}
 
 /**
  * Excel benzeri, satir+sutun sanallastirmali ızgara. Sabit hucre boyutlari sayesinde
@@ -73,6 +64,7 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
   const { onSelectionChange, onCommitValue } = props;
   const colWidths = props.colWidths ?? NO_WIDTHS;
   const matchKeys = props.matchKeys ?? NO_MATCHES;
+  const hidden = props.hiddenColumns?.set ?? NO_HIDDEN;
   // Surukleme sirasinda canli onizleme; birakinca kaydedilir (onColumnResize).
   const [resizePreview, setResizePreview] = useState<{ col: number; width: number } | null>(null);
   const layout = useMemo(
@@ -80,8 +72,9 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
       buildColumnLayout(
         cols,
         resizePreview ? { ...colWidths, [resizePreview.col]: resizePreview.width } : colWidths,
+        hidden,
       ),
-    [cols, colWidths, resizePreview],
+    [cols, colWidths, resizePreview, hidden],
   );
   const bodyRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
@@ -192,6 +185,7 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
       rows,
       cols,
       canEdit,
+      isColHidden: (col) => hidden.has(col),
       onSelectionChange,
       onStartEdit: (text) => startEdit(selection.focus.row, selection.focus.col, text),
       onClearSelection: props.onClearSelection,
@@ -205,6 +199,7 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
   const cells = [];
   for (let row = rowRange.first; row <= rowRange.last; row++) {
     for (let col = colRange.first; col <= colRange.last; col++) {
+      if (layout.widths[col] === 0) continue;
       const content = getCell(row, col);
       const key = cellKey(row, col);
       cells.push(
@@ -245,6 +240,9 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
         onResizePreview={(col, width) => setResizePreview(width === null ? null : { col, width })}
         onResizeCommit={(col, width) => props.onColumnResize?.(col, width)}
         onAutoFit={(col) => props.onColumnAutoFit?.(col)}
+        hiddenRuns={props.hiddenColumns?.runs ?? []}
+        onShowRun={props.hiddenColumns?.onShowRun}
+        onContextMenu={props.hiddenColumns?.onContextMenu}
       />
       <RowHeaders
         first={rowRange.first}
