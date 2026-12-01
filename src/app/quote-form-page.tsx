@@ -71,13 +71,16 @@ import {
   buildQuoteSpreadsheetInput,
   quoteSheetLimitError,
 } from '../features/quote-spreadsheet/quote-spreadsheet-model';
+import { quoteSheetFromExcelTemplate } from '../features/quote-excel-templates/quote-excel-template-model';
 import {
   ApiError,
+  getQuoteExcelTemplate,
   type Account,
   type Contact,
   type CreateQuoteInput,
   type OpportunityStage,
   type Product,
+  type QuoteExcelTemplateSummary,
   type QuoteItemImportResult,
   type QuoteSpreadsheet,
   type SpreadsheetSummary,
@@ -153,11 +156,16 @@ export function QuoteFormPage() {
   // kadar kaynaktan uretilen kopya gecerlidir.
   const [editedSheet, setEditedSheet] = useState<QuoteSpreadsheet | null>(null);
   const quoteSheet = editedSheet ?? sheetSource.snapshot;
+  // Musteri Excel sablonu (V92): tablo sablonun kalem sutunlariyla uretildiyse sablon id'si.
+  const [excelTemplateId, setExcelTemplateId] = useState<string | null>(null);
   const toast = useToast();
   const meQuery = useMeQuery();
   const spreadsheetsAccessible = useIsPageModuleAccessible('spreadsheets');
   const canPickSpreadsheet =
     spreadsheetsAccessible && hasPermission(meQuery.data?.permissions, 'spreadsheets', 'VIEW');
+  const quoteTemplatesAccessible = useIsPageModuleAccessible('quote-templates');
+  const canPickExcelTemplate =
+    quoteTemplatesAccessible && hasPermission(meQuery.data?.permissions, 'quote-templates', 'VIEW');
   const assignableUsersQuery = useQuoteAssignableUsersQuery();
   const productListsQuery = useProductListsQuery();
   const unitOptionsQuery = useUnitOptionsQuery();
@@ -267,6 +275,7 @@ export function QuoteFormPage() {
     }
     setProductGroups(reconstructedGroups);
     setEditedSheet(quote.itemsSpreadsheet ?? null);
+    setExcelTemplateId(quote.excelTemplateId ?? null);
     reset({
       spreadsheetMode: Boolean(quote.itemsSpreadsheet),
       spreadsheetSubtotal: quote.manualSubtotal ?? '',
@@ -543,8 +552,38 @@ export function QuoteFormPage() {
   // girilmis urun satirlari bu modda gonderilmez.
   function handlePickSpreadsheet(spreadsheet: SpreadsheetSummary) {
     setPickedSpreadsheetId(spreadsheet.id);
+    setExcelTemplateId(null);
     setEditedSheet(null);
     setValue('spreadsheetMode', true);
+  }
+
+  function clearSpreadsheetSource() {
+    setPickedSpreadsheetId(undefined);
+    setSearchParams(
+      (params) => {
+        params.delete('spreadsheetId');
+        return params;
+      },
+      { replace: true },
+    );
+  }
+
+  // Musteri Excel sablonu: urun satirlari yerine sablonun kalem sutunlariyla bos bir tablo
+  // acilir; teklif kaydedilince detaydan sablonun doldurulmus hali indirilir (V92).
+  async function handlePickExcelTemplate(summary: QuoteExcelTemplateSummary) {
+    try {
+      const sheet = quoteSheetFromExcelTemplate(await getQuoteExcelTemplate(summary.id));
+      if (!sheet) {
+        toast.error(tr.quoteExcelTemplates.picker.empty);
+        return;
+      }
+      clearSpreadsheetSource();
+      setExcelTemplateId(summary.id);
+      setEditedSheet(sheet);
+      setValue('spreadsheetMode', true);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError);
+    }
   }
 
   function handleExcelImported(result: QuoteItemImportResult) {
@@ -678,12 +717,15 @@ export function QuoteFormPage() {
     }
     const spreadsheetInput =
       values.spreadsheetMode && quoteSheet
-        ? buildQuoteSpreadsheetInput(
-            quoteSheet,
-            values.spreadsheetSubtotal,
-            values.spreadsheetVatAmount,
-            values.quoteCurrency,
-          )
+        ? {
+            ...buildQuoteSpreadsheetInput(
+              quoteSheet,
+              values.spreadsheetSubtotal,
+              values.spreadsheetVatAmount,
+              values.quoteCurrency,
+            ),
+            excelTemplateId,
+          }
         : undefined;
     let resolvedItems: QuoteFormValues['items'];
     try {
@@ -998,7 +1040,12 @@ export function QuoteFormPage() {
 
           {isSpreadsheetMode ? (
             <QuoteSpreadsheetCard
-              source={sourceSpreadsheetId ? sheetSource : undefined}
+              source={sourceSpreadsheetId && !excelTemplateId ? sheetSource : undefined}
+              sourceText={
+                excelTemplateId && quoteSheet
+                  ? tr.quoteExcelTemplates.sourceName(quoteSheet.sourceName)
+                  : undefined
+              }
               value={quoteSheet}
               onChange={setEditedSheet}
               onSheetChange={(sheetId) => {
@@ -1009,15 +1056,9 @@ export function QuoteFormPage() {
                 isEdit
                   ? undefined
                   : () => {
-                      setPickedSpreadsheetId(undefined);
+                      clearSpreadsheetSource();
+                      setExcelTemplateId(null);
                       setEditedSheet(null);
-                      setSearchParams(
-                        (params) => {
-                          params.delete('spreadsheetId');
-                          return params;
-                        },
-                        { replace: true },
-                      );
                       setValue('spreadsheetMode', false);
                     }
               }
@@ -1105,6 +1146,9 @@ export function QuoteFormPage() {
                   <QuoteItemsExcelImport
                     onImported={handleExcelImported}
                     onPickSpreadsheet={canPickSpreadsheet ? handlePickSpreadsheet : undefined}
+                    onPickExcelTemplate={
+                      canPickExcelTemplate ? (t) => void handlePickExcelTemplate(t) : undefined
+                    }
                   />
                 )
               }

@@ -1,6 +1,13 @@
 import { clsx } from 'clsx';
-import { ChevronDown, Database, Download, FileSpreadsheet, Upload } from 'lucide-react';
-import { type ChangeEvent, type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  Database,
+  Download,
+  FileSpreadsheet,
+  LayoutTemplate,
+  Upload,
+} from 'lucide-react';
+import { type ChangeEvent, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { useToast } from '../../components/ui/toast-context';
 import { tr } from '../../i18n/tr';
@@ -9,12 +16,15 @@ import {
   downloadQuoteGroupedItemImportTemplate,
   downloadQuoteItemImportTemplate,
   type QuoteItemImportResult,
+  type QuoteExcelTemplateSummary,
   type QuoteItemImportRowError,
   type SpreadsheetSummary,
 } from '../../lib/api';
 import { downloadBlob } from '../../lib/download';
+import { ExcelTemplatePickerModal } from '../quote-excel-templates/excel-template-picker-modal';
 import { SpreadsheetPickerModal } from '../quote-spreadsheet/spreadsheet-picker-modal';
 import { QuoteItemImportErrorsModal } from './quote-item-import-errors-modal';
+import { useCloseOnOutsideClick } from './use-close-on-outside-click';
 import { useImportQuoteItemsMutation } from './use-quote-imports';
 
 interface QuoteItemsExcelImportProps {
@@ -25,6 +35,8 @@ interface QuoteItemsExcelImportProps {
   /** Verilirse "Kayıtlı e-tablolardan seç" secenegi gosterilir - secilen e-tablo urun
    * satirlari yerine teklifin Excel tablosu olur (bkz. QuoteSpreadsheetCard). */
   onPickSpreadsheet?: (spreadsheet: SpreadsheetSummary) => void;
+  /** Verilirse "Özel Excel şablonu kullan" secenegi gosterilir (bkz. V92). */
+  onPickExcelTemplate?: (template: QuoteExcelTemplateSummary) => void;
 }
 
 type ImportKind = 'ungrouped' | 'grouped';
@@ -40,22 +52,6 @@ function extractRowErrors(error: unknown): QuoteItemImportRowError[] | null {
   return details?.errors ?? null;
 }
 
-/** Acik menu disina tiklayinca kapatir - export-menu-button.tsx'teki ayni desen. */
-function useCloseOnOutsideClick(
-  ref: RefObject<HTMLDivElement | null>,
-  open: boolean,
-  close: () => void,
-) {
-  useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(event: MouseEvent) {
-      if (ref.current && !ref.current.contains(event.target as Node)) close();
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [ref, open, close]);
-}
-
 /**
  * `/teklifler/yeni` "Ürün Listesi" kartının sağ üstündeki Excel butonları: grupsuz
  * (fiyatlı, bkz. docs/VARSAYIMLAR.md V83) ve gruplu (fiyatsız, grup satırlı, bkz. V86)
@@ -66,6 +62,7 @@ function useCloseOnOutsideClick(
 export function QuoteItemsExcelImport({
   onImported,
   onPickSpreadsheet,
+  onPickExcelTemplate,
 }: QuoteItemsExcelImportProps) {
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,32 +73,47 @@ export function QuoteItemsExcelImport({
   const templateMenuRef = useRef<HTMLDivElement>(null);
   const [isImportMenuOpen, setIsImportMenuOpen] = useState(false);
   const importMenuRef = useRef<HTMLDivElement>(null);
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [openPicker, setOpenPicker] = useState<'spreadsheet' | 'excelTemplate' | null>(null);
   const texts = tr.crm.quotes.form.excelImport;
 
   useCloseOnOutsideClick(templateMenuRef, isTemplateMenuOpen, () => setIsTemplateMenuOpen(false));
   useCloseOnOutsideClick(importMenuRef, isImportMenuOpen, () => setIsImportMenuOpen(false));
 
-  // Kayitli e-tablo secenegi yoksa buton eskisi gibi dogrudan dosya secer.
-  function handleImportClick() {
-    if (onPickSpreadsheet) setIsImportMenuOpen((open) => !open);
-    else fileInputRef.current?.click();
-  }
-
+  // Ek secenek (kayitli e-tablo / Excel sablonu) yoksa buton eskisi gibi dogrudan dosya secer.
   const importOptions = [
     { key: 'file', icon: Upload, label: texts.importFromFile, description: texts.importTooltip },
-    {
-      key: 'spreadsheet',
-      icon: Database,
-      label: texts.importFromSpreadsheet,
-      description: texts.importFromSpreadsheetHint,
-    },
+    ...(onPickSpreadsheet
+      ? [
+          {
+            key: 'spreadsheet',
+            icon: Database,
+            label: texts.importFromSpreadsheet,
+            description: texts.importFromSpreadsheetHint,
+          } as const,
+        ]
+      : []),
+    ...(onPickExcelTemplate
+      ? [
+          {
+            key: 'excelTemplate',
+            icon: LayoutTemplate,
+            label: texts.importFromExcelTemplate,
+            description: texts.importFromExcelTemplateHint,
+          } as const,
+        ]
+      : []),
   ] as const;
+  const hasMenu = importOptions.length > 1;
+
+  function handleImportClick() {
+    if (hasMenu) setIsImportMenuOpen((open) => !open);
+    else fileInputRef.current?.click();
+  }
 
   function handleImportOption(key: (typeof importOptions)[number]['key']) {
     setIsImportMenuOpen(false);
     if (key === 'file') fileInputRef.current?.click();
-    else setIsPickerOpen(true);
+    else setOpenPicker(key);
   }
 
   async function handleDownloadTemplate(kind: ImportKind) {
@@ -207,14 +219,14 @@ export function QuoteItemsExcelImport({
             type="button"
             className={SMALL_BUTTON_CLASS}
             disabled={importMutation.isPending}
-            aria-haspopup={onPickSpreadsheet ? 'menu' : undefined}
-            aria-expanded={onPickSpreadsheet ? isImportMenuOpen : undefined}
-            title={onPickSpreadsheet ? undefined : texts.importTooltip}
+            aria-haspopup={hasMenu ? 'menu' : undefined}
+            aria-expanded={hasMenu ? isImportMenuOpen : undefined}
+            title={hasMenu ? undefined : texts.importTooltip}
             onClick={handleImportClick}
           >
             <Upload size={14} aria-hidden="true" />
             {importMutation.isPending ? texts.importing : texts.importButton}
-            {onPickSpreadsheet && (
+            {hasMenu && (
               <ChevronDown
                 size={14}
                 aria-hidden="true"
@@ -258,12 +270,21 @@ export function QuoteItemsExcelImport({
         <QuoteItemImportErrorsModal errors={rowErrors} onClose={() => setRowErrors(null)} />
       )}
 
-      {isPickerOpen && onPickSpreadsheet && (
+      {openPicker === 'spreadsheet' && onPickSpreadsheet && (
         <SpreadsheetPickerModal
-          onClose={() => setIsPickerOpen(false)}
+          onClose={() => setOpenPicker(null)}
           onSelect={(spreadsheet) => {
-            setIsPickerOpen(false);
+            setOpenPicker(null);
             onPickSpreadsheet(spreadsheet);
+          }}
+        />
+      )}
+      {openPicker === 'excelTemplate' && onPickExcelTemplate && (
+        <ExcelTemplatePickerModal
+          onClose={() => setOpenPicker(null)}
+          onSelect={(template) => {
+            setOpenPicker(null);
+            onPickExcelTemplate(template);
           }}
         />
       )}

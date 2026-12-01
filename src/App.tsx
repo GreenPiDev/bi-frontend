@@ -75,6 +75,7 @@ import { QuoteFormPage } from './app/quote-form-page';
 import { QuoteImportPage } from './app/quote-import-page';
 import { QuoteManagementPage } from './app/quote-management-page';
 import { QuoteTemplateFormPage } from './app/quote-template-form-page';
+import { QuoteExcelTemplateMappingPage } from './app/quote-excel-template-mapping-page';
 import { QuoteTemplateListPage } from './app/quote-template-list-page';
 import { QuoteTemplatePrintPage } from './app/quote-template-print-page';
 import { ReportsPage } from './app/reports-page';
@@ -510,6 +511,14 @@ function App() {
           element={
             <TenantPageRoute pageKey="quote-templates">
               <QuoteTemplateFormPage />
+            </TenantPageRoute>
+          }
+        />
+        <Route
+          path="/teklif-sablonlari/excel/:id"
+          element={
+            <TenantPageRoute pageKey="quote-templates">
+              <QuoteExcelTemplateMappingPage />
             </TenantPageRoute>
           }
         />

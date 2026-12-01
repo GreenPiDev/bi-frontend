@@ -26,6 +26,7 @@ import { QuoteCostContent } from './quote-cost-content';
 import { BackLink } from '../components/ui/back-link';
 import { Badge } from '../components/ui/badge';
 import { CircleIconButton } from '../components/ui/circle-icon-button';
+import { QuoteExcelDownloadButton } from '../features/quote-excel-templates/quote-excel-download-button';
 import { ConfirmModal } from '../components/ui/confirm-modal';
 import { HorizontalTabPanel, type HorizontalTabItem } from '../components/ui/horizontal-tab-panel';
 import { Modal } from '../components/ui/modal';
@@ -1716,6 +1717,9 @@ export function QuoteDetailPage() {
               tooltip={tr.crm.quotes.detail.exportPdfButton}
               onClick={() => exportQuotePdfInNewTab(`/exports/quote/${quote.id}/pdf`)}
             />
+            {canExport && quote.excelTemplateId && (
+              <QuoteExcelDownloadButton quoteId={quote.id} quoteNumber={quote.quoteNumber} />
+            )}
             {canExport && (
               <CircleIconButton
                 icon={Share2}

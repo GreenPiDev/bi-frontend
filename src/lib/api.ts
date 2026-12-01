@@ -3398,6 +3398,8 @@ export interface Quote {
   /** "Teklife dök" - E-Tablodan gelen donmus kalem tablosu (bkz. QuoteSpreadsheet).
    * Sadece detay yanitinda dolu; liste yanitinda daima null gelir. */
   itemsSpreadsheet?: QuoteSpreadsheet | null;
+  /** Musteri Excel sablonu (V92) - doluysa teklif .xlsx olarak indirilebilir. */
+  excelTemplateId?: string | null;
   items: QuoteItem[];
   opportunity: Opportunity | null;
   /** Ad-hoc revizyon takibi - sadece EN SON revizyonu tutar, PDF export'ta gosterilmez. */
@@ -3433,6 +3435,8 @@ export interface QuoteSpreadsheet {
 export interface QuoteSpreadsheetInput {
   spreadsheet: QuoteSpreadsheet;
   totals: { manualSubtotal: number; manualVatAmount: number; manualCurrency: string };
+  /** Musteri Excel sablonu (V92) - tablo sablonun kalem sutunlariyla uretildiyse. */
+  excelTemplateId?: string | null;
 }
 
 export interface QuoteItemInput {
@@ -5358,4 +5362,119 @@ export function updateSpreadsheetHiddenColumns(
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+// --- Musteri Excel teklif sablonlari (bkz. docs/VARSAYIMLAR.md V92) ---
+
+/** Backend QUOTE_EXCEL_FIELDS ile ayni liste (kasitli tekrar, CLAUDE.md §3). */
+export const QUOTE_EXCEL_FIELDS = [
+  'account.name',
+  'account.address',
+  'account.phone',
+  'account.email',
+  'account.taxNumber',
+  'contact.name',
+  'contact.phone',
+  'contact.email',
+  'quote.number',
+  'quote.date',
+  'quote.title',
+  'quote.paymentMethod',
+  'quote.leadTime',
+  'quote.validityPeriod',
+  'quote.paymentTerms',
+  'quote.salesTerms',
+  'quote.deliveryTerms',
+  'quote.generalTerms',
+  'quote.createdBy',
+] as const;
+export type QuoteExcelField = (typeof QUOTE_EXCEL_FIELDS)[number];
+
+/** [row, col, text, flags, bgColor] - flags: backend CELL_FLAG bit maskesi. */
+export type QuoteExcelPreviewCell = [number, number, string, number, string | null];
+/** [top, left, bottom, right] - 0-based, dahil. */
+export type QuoteExcelPreviewRange = [number, number, number, number];
+
+export interface QuoteExcelSheetPreview {
+  name: string;
+  rowCount: number;
+  colCount: number;
+  colWidths: number[];
+  rowHeights: number[];
+  merges: QuoteExcelPreviewRange[];
+  images: QuoteExcelPreviewRange[];
+  /** Gorsellerin (logo vb.) px konumu + data URL - sadece onizleme icin, eski kayitlarda yok. */
+  imageBoxes?: { x: number; y: number; width: number; height: number; src: string }[];
+  cells: QuoteExcelPreviewCell[];
+}
+
+export interface QuoteExcelItemsMapping {
+  headerRow: number;
+  firstRow: number;
+  lastRow: number;
+  columns: { col: number; label: string }[];
+}
+
+export interface QuoteExcelTemplateMapping {
+  sheetName: string;
+  fields: { row: number; col: number; field: QuoteExcelField }[];
+  items: QuoteExcelItemsMapping | null;
+}
+
+export interface QuoteExcelTemplateSummary {
+  id: string;
+  name: string;
+  originalFileName: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  hasItems: boolean;
+}
+
+export interface QuoteExcelTemplateDetail extends QuoteExcelTemplateSummary {
+  preview: { sheets: QuoteExcelSheetPreview[] };
+  mapping: QuoteExcelTemplateMapping;
+}
+
+export function listQuoteExcelTemplates(
+  query: { page?: number; pageSize?: number; q?: string } = {},
+): Promise<PagedResult<QuoteExcelTemplateSummary>> {
+  const params = new URLSearchParams();
+  if (query.page) params.set('page', String(query.page));
+  if (query.pageSize) params.set('pageSize', String(query.pageSize));
+  if (query.q) params.set('q', query.q);
+  const search = params.toString();
+  return request(`/quote-excel-templates${search ? `?${search}` : ''}`);
+}
+
+export function getQuoteExcelTemplate(id: string): Promise<QuoteExcelTemplateDetail> {
+  return request(`/quote-excel-templates/${id}`);
+}
+
+export function uploadQuoteExcelTemplate(file: File): Promise<QuoteExcelTemplateDetail> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request('/quote-excel-templates', { method: 'POST', body: formData });
+}
+
+export function updateQuoteExcelTemplate(
+  id: string,
+  input: { name?: string; mapping?: QuoteExcelTemplateMapping },
+): Promise<QuoteExcelTemplateDetail> {
+  return request(`/quote-excel-templates/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteQuoteExcelTemplate(id: string): Promise<void> {
+  return request(`/quote-excel-templates/${id}`, { method: 'DELETE' });
+}
+
+export function downloadQuoteExcelTemplateFile(id: string): Promise<Blob> {
+  return requestBlob(`/quote-excel-templates/${id}/file`, 'GET');
+}
+
+export function exportQuoteXlsx(quoteId: string): Promise<Blob> {
+  return requestBlob(`/exports/quote/${quoteId}/xlsx`, 'GET');
 }

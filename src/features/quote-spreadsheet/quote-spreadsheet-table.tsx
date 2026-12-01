@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type { QuoteSpreadsheet } from '../../lib/api';
+import { fitColumnPercents, minColumnWidth } from './quote-sheet-column-widths';
 import { quoteSheetMatrix, visibleQuoteSheetColumns } from './quote-spreadsheet-model';
 
 interface QuoteSpreadsheetTableProps {
@@ -43,7 +44,16 @@ export function QuoteSpreadsheetTable({
   const [header = [], ...body] = quoteSheetMatrix(sheet).map((row) =>
     visibleCols.map((col) => row[col]),
   );
-  const totalWidth = widths.reduce((sum, width) => sum + width, 0) || 1;
+  // Excel oranlari korunur ama hicbir sutun en uzun kelimesinden dar olmaz.
+  const percents = fitColumnPercents(
+    widths,
+    header.map((label, col) =>
+      minColumnWidth(
+        label,
+        body.map((row) => row[col]),
+      ),
+    ),
+  );
   const numericCols = header.map((_, col) => {
     const filled = body.map((row) => row[col]).filter((value) => value.trim() !== '');
     return filled.length > 0 && filled.filter(isNumeric).length / filled.length >= 0.6;
@@ -59,8 +69,8 @@ export function QuoteSpreadsheetTable({
         )}
       >
         <colgroup>
-          {widths.map((width, col) => (
-            <col key={col} style={{ width: `${(width / totalWidth) * 100}%` }} />
+          {percents.map((_, col) => (
+            <col key={col} style={{ width: `${percents[col]}%` }} />
           ))}
         </colgroup>
         <thead
@@ -76,7 +86,7 @@ export function QuoteSpreadsheetTable({
                 key={col}
                 className={clsx(
                   cellPadding,
-                  'font-semibold break-words',
+                  'font-semibold [overflow-wrap:normal] [word-break:normal] hyphens-none',
                   numericCols[col] && 'text-right',
                 )}
               >

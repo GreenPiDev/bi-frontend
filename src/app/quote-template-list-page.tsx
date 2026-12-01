@@ -16,6 +16,7 @@ import {
   useSetDefaultQuoteTemplateMutation,
 } from '../features/crm/use-quote-templates';
 import { STANDARD_QUOTE_TEMPLATE_ID } from '../features/crm/standard-quote-pdf-theme';
+import { QuoteExcelTemplateSection } from '../features/quote-excel-templates/quote-excel-template-section';
 import { ApiError, type QuoteTemplate } from '../lib/api';
 import { tr } from '../i18n/tr';
 
@@ -190,6 +191,8 @@ export function QuoteTemplateListContent() {
           onCancel={() => setDeletingTemplate(undefined)}
         />
       )}
+
+      <QuoteExcelTemplateSection />
     </>
   );
 }

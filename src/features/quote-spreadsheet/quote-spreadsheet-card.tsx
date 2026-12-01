@@ -18,13 +18,15 @@ interface QuoteSpreadsheetCardProps {
   totalsSlot: ReactNode;
   /** Verilirse baslikta "Excel tablosunu kaldır" gosterilir (urun secimine donus). */
   onRemove?: () => void;
+  /** Kaynak etiketi yerine gosterilecek metin (ör. musteri Excel sablonu adi). */
+  sourceText?: string;
 }
 
 const texts = tr.quoteSpreadsheet;
 
 /** "Teklife dök": /teklifler/yeni'de urun listesi karti yerine gosterilen Excel tablosu. */
 export function QuoteSpreadsheetCard(props: QuoteSpreadsheetCardProps) {
-  const { source, value, onChange, onSheetChange, totalsSlot, onRemove } = props;
+  const { source, value, onChange, onSheetChange, totalsSlot, onRemove, sourceText } = props;
   const limitError = value ? quoteSheetLimitError(value) : null;
   const hiddenCount = source?.sheet?.hiddenCols.length ?? 0;
 
@@ -35,7 +37,7 @@ export function QuoteSpreadsheetCard(props: QuoteSpreadsheetCardProps) {
         <div className="flex flex-wrap items-center gap-3">
           {value && (
             <span className="text-xs text-app-muted">
-              {texts.sourceLabel(`${value.sourceName} / ${value.sheetName}`)}
+              {sourceText ?? texts.sourceLabel(`${value.sourceName} / ${value.sheetName}`)}
             </span>
           )}
           {onRemove && (
