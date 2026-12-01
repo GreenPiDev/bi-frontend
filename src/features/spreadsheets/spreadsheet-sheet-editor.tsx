@@ -20,7 +20,7 @@ import { SpreadsheetToolbar } from './spreadsheet-toolbar';
 import { useSpreadsheetEditor, type CellUpdate } from './use-spreadsheet-editor';
 import { useHiddenColumns } from './use-hidden-columns';
 import { useSpreadsheetSearch } from './use-spreadsheet-search';
-import { useUpdateColumnWidthsMutation } from './use-spreadsheets';
+import { useUpdateColumnWidthsMutation, useUpdateHiddenColumnsMutation } from './use-spreadsheets';
 
 /** Backend'in tek kayitta kabul ettigi ust sinirla ayni (MAX_CHANGES_PER_SAVE). */
 const MAX_RANGE_CELLS = 5000;
@@ -75,10 +75,14 @@ export function SpreadsheetSheetEditor({
   }, [serverCells, drafts, sheet.rowCount, sheet.colCount]);
 
   const range = normalizeRange(selection.anchor, selection.focus);
+  const { mutate: saveHiddenColumns } = useUpdateHiddenColumnsMutation(spreadsheetId, sheet.id);
   const hiddenColumns = useHiddenColumns({
-    spreadsheetId,
-    sheetId: sheet.id,
     hiddenCols: sheet.hiddenCols,
+    onUpdate: (cols, hidden) =>
+      saveHiddenColumns(
+        { cols, hidden },
+        { onError: () => toast.error(tr.spreadsheets.grid.hiddenError) },
+      ),
     cols,
     canEdit,
     selection,

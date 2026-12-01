@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { type QuoteExchangeRates, type QuoteTemplate } from '../lib/api';
+import { QuoteSpreadsheetTable } from '../features/quote-spreadsheet/quote-spreadsheet-table';
+import { type QuoteExchangeRates, type QuoteSpreadsheet, type QuoteTemplate } from '../lib/api';
 import { formatIbanInput } from '../lib/iban-validation';
 import {
   computeLineTotal,
@@ -41,6 +42,8 @@ export interface QuoteTemplatePrintDocumentData {
   manualSubtotal: string | null;
   manualVatAmount: string | null;
   manualCurrency: string | null;
+  /** "Teklife dök" - doluysa kalem tablosu budur, sistem tutari PDF'te gosterilmez. */
+  itemsSpreadsheet?: QuoteSpreadsheet | null;
   items: Array<{
     id: string;
     quantity: string;
@@ -238,7 +241,15 @@ export function buildQuoteTemplatePrintPages(quote: QuoteTemplatePrintDocumentDa
         </div>
       </div>
 
-      {quote.itemsEntryMode === 'MANUAL_TOTAL' ? (
+      {quote.itemsSpreadsheet ? (
+        <div className="mt-8">
+          <QuoteSpreadsheetTable
+            sheet={quote.itemsSpreadsheet}
+            isPrintMode={false}
+            framed={false}
+          />
+        </div>
+      ) : quote.itemsEntryMode === 'MANUAL_TOTAL' ? (
         <p className="mt-8 text-xs text-app-muted">{strings.manualTotalItemsNote}</p>
       ) : (
         <table className="mt-8 w-full table-fixed border-collapse text-xs">
@@ -275,7 +286,9 @@ export function buildQuoteTemplatePrintPages(quote: QuoteTemplatePrintDocumentDa
         </table>
       )}
 
-      <div className="mt-4 flex flex-wrap justify-end gap-4 text-sm">
+      <div
+        className={`mt-4 flex flex-wrap justify-end gap-4 text-sm ${quote.itemsSpreadsheet ? 'hidden' : ''}`}
+      >
         {totals.map((t) => (
           <div key={t.currency} className="flex w-64 flex-col gap-1">
             {totals.length > 1 && (

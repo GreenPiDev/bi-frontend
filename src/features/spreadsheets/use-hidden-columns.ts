@@ -1,16 +1,14 @@
 import { useCallback, useMemo, useState, type MouseEvent } from 'react';
-import { useToast } from '../../components/ui/toast-context';
 import { tr } from '../../i18n/tr';
 import type { GridSelection } from './grid-keyboard';
 import type { ColumnMenuItem } from './spreadsheet-column-menu';
 import { hiddenColumnRuns, nextVisibleColumn, type HiddenRun } from './spreadsheet-columns';
 import { columnLetter, normalizeRange } from './spreadsheet-model';
-import { useUpdateHiddenColumnsMutation } from './use-spreadsheets';
 
 interface UseHiddenColumnsOptions {
-  spreadsheetId: string;
-  sheetId: string;
   hiddenCols: number[];
+  /** Gizleme/gosterme degisikligini uygular (e-tabloda sunucuya, teklifte yerel kopyaya). */
+  onUpdate: (cols: number[], hidden: boolean) => void;
   cols: number;
   canEdit: boolean;
   selection: GridSelection;
@@ -27,11 +25,10 @@ function range(start: number, end: number): number[] {
   return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 }
 
-/** Herkes icin ortak sutun gizleme: sag tik menusu, "goster" isaretcileri, tumunu goster. */
+/** Sutun gizleme: sag tik menusu, "goster" isaretcileri, tumunu goster. Verinin nereye
+ * yazilacagi (onUpdate) cagirana kalir - e-tablo ve teklif tablosu ortak kullanir. */
 export function useHiddenColumns(options: UseHiddenColumnsOptions) {
-  const { hiddenCols, cols, selection, onSelectionChange } = options;
-  const toast = useToast();
-  const { mutate } = useUpdateHiddenColumnsMutation(options.spreadsheetId, options.sheetId);
+  const { hiddenCols, cols, selection, onSelectionChange, onUpdate } = options;
   const hiddenSet = useMemo(() => new Set(hiddenCols), [hiddenCols]);
   const runs = useMemo(() => hiddenColumnRuns(hiddenCols), [hiddenCols]);
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -39,10 +36,7 @@ export function useHiddenColumns(options: UseHiddenColumnsOptions) {
 
   function update(targetCols: number[], hidden: boolean) {
     if (targetCols.length === 0) return;
-    mutate(
-      { cols: targetCols, hidden },
-      { onError: () => toast.error(tr.spreadsheets.grid.hiddenError) },
-    );
+    onUpdate(targetCols, hidden);
   }
 
   function hide(targetCols: number[]) {

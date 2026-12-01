@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Download, FileText, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
@@ -8,6 +8,7 @@ import { Pagination, Table, type TableColumn } from '../components/ui/table';
 import { useToast } from '../components/ui/toast-context';
 import { hasPermission } from '../features/auth/permissions';
 import { useMeQuery } from '../features/auth/use-auth';
+import { useIsPageModuleAccessible } from '../features/crm/use-page-access';
 import { SpreadsheetReplaceModal } from '../features/spreadsheets/spreadsheet-replace-modal';
 import { SpreadsheetUploadModal } from '../features/spreadsheets/spreadsheet-upload-modal';
 import {
@@ -34,6 +35,9 @@ export function SpreadsheetsListContent() {
   const canCreate = hasPermission(permissions, 'spreadsheets', 'CREATE');
   const canUpdate = hasPermission(permissions, 'spreadsheets', 'UPDATE');
   const canDelete = hasPermission(permissions, 'spreadsheets', 'DELETE');
+  // "Teklife dök": tabloyu /teklifler/yeni'de kalem tablosu olarak acar.
+  const quotesAccessible = useIsPageModuleAccessible('quotes');
+  const canCreateQuote = quotesAccessible && hasPermission(permissions, 'quotes', 'CREATE');
   const [page, setPage] = useState(1);
   const [qInput, setQInput] = useState('');
   const q = useDebouncedValue(qInput.trim());
@@ -115,6 +119,13 @@ export function SpreadsheetsListContent() {
             tooltip={tr.spreadsheets.downloadTooltip}
             onClick={() => void handleDownload(s)}
           />
+          {canCreateQuote && (
+            <IconActionButton
+              icon={FileText}
+              tooltip={tr.spreadsheets.toQuoteTooltip}
+              onClick={() => navigate(`/teklifler/yeni?spreadsheetId=${s.id}`)}
+            />
+          )}
           {canUpdate && (
             <IconActionButton
               icon={RefreshCw}

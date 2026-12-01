@@ -449,109 +449,143 @@ const lineUnitPriceSchema = z
   .transform(normalizeDecimalString)
   .optional();
 
-export const quoteFormSchema = z
-  .object({
-    accountId: z.string({ message: 'Firma gerekli.' }).min(1, 'Firma gerekli.'),
-    contactId: z.string().optional(),
-    quoteDate: z.string().min(1, 'Teklif tarihi gerekli.'),
-    // Zod v4 reports "Invalid input: expected string, received undefined" when the
-    // select was never touched (value is undefined, not ''), so the base string
-    // check needs its own message too — same pattern as accountId above.
-    productListId: z
-      .string({ message: 'Lütfen teklifte kullanılacak ürün listesini seçin.' })
-      .min(1, 'Lütfen teklifte kullanılacak ürün listesini seçin.'),
-    items: z
-      .array(
-        z.object({
-          productId: z.string().optional(),
-          /** Secili urun listesinde esleyen bir urun yoksa, ProductAutocomplete'e
-           * yazilan serbest metin ad - hizli urun ekleme icin (bkz.
-           * ProductAutocomplete onFreeTextChange, quote-form-page.tsx
-           * resolveQuickAddedProducts). productId doluysa bu alan dikkate alinmaz. */
-          productName: z.string().optional(),
-          /** Hizli urun eklemede SKU hucresine yazilan serbest metin - yeni olusturulan
-           * urunun SKU'su olur. productId doluysa dikkate alinmaz. */
-          productSku: z.string().optional(),
-          quantity: lineQuantitySchema,
-          unit: z.string().max(50).optional(),
-          unitPrice: lineUnitPriceSchema,
-          /** Boş bırakılırsa ürünün kendi para birimi kullanılır (unitPrice ile
-           * aynı desen) - aynı ürün bir teklifte USD, başka bir teklifte TRY
-           * olarak girilebilsin diye. */
-          currency: z.string().optional(),
-          discountPct: z.string().optional(),
-          vatPct: z.string().optional(),
-          /** Boş bırakılırsa ürünün kendi markası kullanılır (currency ile aynı
-           * desen) - aynı ürün bu teklifte başka bir marka adıyla görünebilsin diye. */
-          brand: z.string().max(120).optional(),
-          /** "Ürünleri Gruplayarak Ekle" modunda bu satirin hangi gruba ait oldugunu
-           * gosteren GECICI/UI-only anahtar - quote-form-page.tsx'teki productGroups
-           * state'indeki bir grubun id'sine referans verir, backend'e hic gonderilmez
-           * (submit'te bu id uzerinden guncel grup adi `groupName` olarak cozulup
-           * gonderilir, bkz. quote-form-page.tsx onSubmit). */
-          groupId: z.string().optional(),
-        }),
-      )
-      .min(1, 'En az bir ürün satırı eklenmelidir.'),
-    hasOpportunity: z.boolean().optional(),
-    opportunityName: z.string().max(200).optional(),
-    opportunityStage: z.enum(['NEW', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST']).optional(),
-    opportunityValue: z.string().optional(),
-    leadTime: z.string().max(200).optional(),
-    validityPeriod: z.string().max(200).optional(),
-    paymentMethod: z.string().max(200).optional(),
-    title: z.string().max(200).optional(),
-    paymentTerms: z.string().max(4000).optional(),
-    salesTerms: z.string().max(4000).optional(),
-    deliveryTerms: z.string().max(4000).optional(),
-    generalTerms: z.string().max(4000).optional(),
-    /** encodeIbanOptionSelection/encodeIbanGroupSelection ile uretilmis
-     * "option:<id>" / "group:<id>" degerlerinin dizisi - birden fazla
-     * grup/hesap secilebilir (bkz. iban-select.tsx). */
-    ibanSelections: z.array(z.string()).optional(),
-    quoteCurrency: z.string().min(1, 'Teklif para birimi gerekli.'),
-    templateId: z.string().optional(),
-    senderId: z.string({ message: 'Gönderen gerekli.' }).min(1, 'Gönderen gerekli.'),
-    /** "Ürünleri Gruplayarak Ekle" checkbox'ı - isaretlenince urun satirlari gruplar
-     * halinde girilir (bkz. productGroups state'i, quote-form-page.tsx). */
-    groupItemsByProduct: z.boolean().optional(),
-    /** "Gruba fiyat ataması yap" - sadece groupItemsByProduct işaretliyken geçerli. */
-    groupPricingEnabled: z.boolean().optional(),
-  })
-  .superRefine((values, ctx) => {
-    if (values.hasOpportunity && (values.opportunityName ?? '').length < 2) {
+const quoteFormBaseSchema = z.object({
+  accountId: z.string({ message: 'Firma gerekli.' }).min(1, 'Firma gerekli.'),
+  contactId: z.string().optional(),
+  quoteDate: z.string().min(1, 'Teklif tarihi gerekli.'),
+  // Zod v4 reports "Invalid input: expected string, received undefined" when the
+  // select was never touched (value is undefined, not ''), so the base string
+  // check needs its own message too — same pattern as accountId above.
+  productListId: z
+    .string({ message: 'Lütfen teklifte kullanılacak ürün listesini seçin.' })
+    .min(1, 'Lütfen teklifte kullanılacak ürün listesini seçin.'),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().optional(),
+        /** Secili urun listesinde esleyen bir urun yoksa, ProductAutocomplete'e
+         * yazilan serbest metin ad - hizli urun ekleme icin (bkz.
+         * ProductAutocomplete onFreeTextChange, quote-form-page.tsx
+         * resolveQuickAddedProducts). productId doluysa bu alan dikkate alinmaz. */
+        productName: z.string().optional(),
+        /** Hizli urun eklemede SKU hucresine yazilan serbest metin - yeni olusturulan
+         * urunun SKU'su olur. productId doluysa dikkate alinmaz. */
+        productSku: z.string().optional(),
+        quantity: lineQuantitySchema,
+        unit: z.string().max(50).optional(),
+        unitPrice: lineUnitPriceSchema,
+        /** Boş bırakılırsa ürünün kendi para birimi kullanılır (unitPrice ile
+         * aynı desen) - aynı ürün bir teklifte USD, başka bir teklifte TRY
+         * olarak girilebilsin diye. */
+        currency: z.string().optional(),
+        discountPct: z.string().optional(),
+        vatPct: z.string().optional(),
+        /** Boş bırakılırsa ürünün kendi markası kullanılır (currency ile aynı
+         * desen) - aynı ürün bu teklifte başka bir marka adıyla görünebilsin diye. */
+        brand: z.string().max(120).optional(),
+        /** "Ürünleri Gruplayarak Ekle" modunda bu satirin hangi gruba ait oldugunu
+         * gosteren GECICI/UI-only anahtar - quote-form-page.tsx'teki productGroups
+         * state'indeki bir grubun id'sine referans verir, backend'e hic gonderilmez
+         * (submit'te bu id uzerinden guncel grup adi `groupName` olarak cozulup
+         * gonderilir, bkz. quote-form-page.tsx onSubmit). */
+        groupId: z.string().optional(),
+      }),
+    )
+    .min(1, 'En az bir ürün satırı eklenmelidir.'),
+  hasOpportunity: z.boolean().optional(),
+  opportunityName: z.string().max(200).optional(),
+  opportunityStage: z.enum(['NEW', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST']).optional(),
+  opportunityValue: z.string().optional(),
+  leadTime: z.string().max(200).optional(),
+  validityPeriod: z.string().max(200).optional(),
+  paymentMethod: z.string().max(200).optional(),
+  title: z.string().max(200).optional(),
+  paymentTerms: z.string().max(4000).optional(),
+  salesTerms: z.string().max(4000).optional(),
+  deliveryTerms: z.string().max(4000).optional(),
+  generalTerms: z.string().max(4000).optional(),
+  /** encodeIbanOptionSelection/encodeIbanGroupSelection ile uretilmis
+   * "option:<id>" / "group:<id>" degerlerinin dizisi - birden fazla
+   * grup/hesap secilebilir (bkz. iban-select.tsx). */
+  ibanSelections: z.array(z.string()).optional(),
+  quoteCurrency: z.string().min(1, 'Teklif para birimi gerekli.'),
+  templateId: z.string().optional(),
+  senderId: z.string({ message: 'Gönderen gerekli.' }).min(1, 'Gönderen gerekli.'),
+  /** "Ürünleri Gruplayarak Ekle" checkbox'ı - isaretlenince urun satirlari gruplar
+   * halinde girilir (bkz. productGroups state'i, quote-form-page.tsx). */
+  groupItemsByProduct: z.boolean().optional(),
+  /** "Gruba fiyat ataması yap" - sadece groupItemsByProduct işaretliyken geçerli. */
+  groupPricingEnabled: z.boolean().optional(),
+  /** "Teklife dök": kalemler urun satiri yerine E-Tablo kopyasindan gelir (tablo form
+   * disi state'te tutulur, bkz. quote-form-page.tsx). Bu modda spreadsheetQuoteFormSchema
+   * kullanilir; asagidaki iki alan sistem ici (liste/istatistik) tutardir. */
+  spreadsheetMode: z.boolean().optional(),
+  spreadsheetSubtotal: z.string().optional(),
+  spreadsheetVatAmount: z.string().optional(),
+});
+
+function refineOpportunity(
+  values: { hasOpportunity?: boolean; opportunityName?: string },
+  ctx: z.RefinementCtx,
+) {
+  if (values.hasOpportunity && (values.opportunityName ?? '').length < 2) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Fırsat adı en az 2 karakter olmalı.',
+      path: ['opportunityName'],
+    });
+  }
+}
+
+export const quoteFormSchema = quoteFormBaseSchema.superRefine((values, ctx) => {
+  refineOpportunity(values, ctx);
+  // Hizli urun ekleme: productId bos ama en az 2 karakterlik serbest metin bir ad
+  // yazilmissa satir gecerli sayilir (submit'te resolveQuickAddedProducts urunu
+  // olusturur) - ama o durumda fiyat da girilmis olmali (yeni urun icin zorunlu,
+  // bkz. CreateProductManualSchema).
+  values.items.forEach((item, index) => {
+    const hasProduct = (item.productId ?? '').length > 0;
+    const quickAddName = (item.productName ?? '').trim();
+    if (!hasProduct && quickAddName.length < 2) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Fırsat adı en az 2 karakter olmalı.',
-        path: ['opportunityName'],
+        message: 'Ürün gerekli.',
+        path: ['items', index, 'productId'],
+      });
+      return;
+    }
+    if (!hasProduct && !(item.unitPrice ?? '').trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Yeni ürün için fiyat gerekli.',
+        path: ['items', index, 'unitPrice'],
       });
     }
-    // Hizli urun ekleme: productId bos ama en az 2 karakterlik serbest metin bir ad
-    // yazilmissa satir gecerli sayilir (submit'te resolveQuickAddedProducts urunu
-    // olusturur) - ama o durumda fiyat da girilmis olmali (yeni urun icin zorunlu,
-    // bkz. CreateProductManualSchema).
-    values.items.forEach((item, index) => {
-      const hasProduct = (item.productId ?? '').length > 0;
-      const quickAddName = (item.productName ?? '').trim();
-      if (!hasProduct && quickAddName.length < 2) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Ürün gerekli.',
-          path: ['items', index, 'productId'],
-        });
-        return;
-      }
-      if (!hasProduct && !(item.unitPrice ?? '').trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Yeni ürün için fiyat gerekli.',
-          path: ['items', index, 'unitPrice'],
-        });
-      }
-    });
   });
+});
 
 export type QuoteFormValues = z.infer<typeof quoteFormSchema>;
+
+const optionalDecimalSchema = z
+  .string()
+  .refine((value) => !value.trim() || isValidDecimalInput(value), INVALID_DECIMAL_MESSAGE)
+  .transform(normalizeDecimalString)
+  .optional();
+
+/** "Teklife dök" modu (spreadsheetMode): urun listesi/urun satiri istenmez, sistem ici
+ * teklif tutari zorunludur. */
+export const spreadsheetQuoteFormSchema = quoteFormBaseSchema
+  .extend({
+    productListId: z.string().optional(),
+    items: z.array(quoteFormBaseSchema.shape.items.element),
+    spreadsheetSubtotal: z
+      .string({ message: 'Teklif tutarı gerekli.' })
+      .min(1, 'Teklif tutarı gerekli.')
+      .refine(isValidDecimalInput, INVALID_DECIMAL_MESSAGE)
+      .transform(normalizeDecimalString),
+    spreadsheetVatAmount: optionalDecimalSchema,
+  })
+  .superRefine(refineOpportunity);
 
 export const purchaseOrderFormSchema = z.object({
   /** UI-only: teklif secicisini filtrelemek icin, gonderilen payload'a dahil edilmez. */

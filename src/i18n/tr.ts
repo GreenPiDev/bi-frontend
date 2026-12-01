@@ -745,6 +745,33 @@ export const tr = {
       removeAction: 'Kaldır',
     },
   },
+  quoteSpreadsheet: {
+    title: 'Ürün Listesi (Excel)',
+    sourceLabel: (name: string) => `Kaynak e-tablo: ${name}`,
+    sheetLabel: 'Teklife eklenecek sayfa',
+    singleSheetHint:
+      'Teklife yalnızca seçtiğiniz tek sayfa eklenir. Teklifinizin tamamını (ürünler ve toplamlar) tek bir sayfada toplamanızı öneririz.',
+    hiddenColumnsNote: (count: number) => `E-tabloda gizli olan ${count} sütun teklife eklenmedi.`,
+    editHint:
+      'Buradaki düzenlemeler sadece bu teklife kaydedilir; e-tablonun kendisi değişmez. Teklif PDF’inde tablo bu haliyle, ilk satır başlık olacak şekilde gösterilir.',
+    loading: 'E-tablo yükleniyor...',
+    loadError: 'E-tablo yüklenemedi. Silinmiş ya da erişiminiz kaldırılmış olabilir.',
+    emptySheet: 'Seçilen sayfada dolu hücre yok.',
+    allColumnsHidden: 'Teklif tablosunda en az bir sütun görünür olmalı.',
+    hideHint:
+      'Bir sütunu teklifte göstermemek için başlığına sağ tıklayıp gizleyin; gizli sütunlar PDF’te görünmez.',
+    tooManyRows: (max: number) => `Teklif tablosu en fazla ${max} satır olabilir.`,
+    tooManyCols: (max: number) => `Teklif tablosu en fazla ${max} sütun olabilir.`,
+    tooManyCells: (max: number) => `Teklif tablosu en fazla ${max} dolu hücre içerebilir.`,
+    totalsTitle: 'Teklif tutarı (sistem için)',
+    totalsHint:
+      'Teklifler listesinde ve satış istatistiklerinde kullanılır, PDF’te görünmez. PDF’teki toplam, tablonuzda nasıl yazıldıysa öyle gösterilir.',
+    subtotalLabel: 'Ara toplam (KDV hariç)',
+    vatAmountLabel: 'KDV tutarı',
+    subtotalRequired: 'Teklif tutarı gerekli.',
+    detailNote: 'Bu teklifin kalemleri bir e-tablodan aktarıldı.',
+    systemTotalNote: 'Aşağıdaki tutar sadece sistem içinde kullanılır, PDF’te görünmez.',
+  },
   spreadsheets: {
     listTitle: 'E-Tablolar',
     uploadButton: 'Excel Yükle',
@@ -759,6 +786,7 @@ export const tr = {
     updatedBy: (name: string) => `${name} tarafından`,
     actionsColumn: 'İşlemler',
     downloadTooltip: 'İndir',
+    toQuoteTooltip: 'Teklife dök',
     replaceTooltip: 'Dosyayı değiştir',
     replace: {
       title: 'Dosyayı Değiştir',

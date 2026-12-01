@@ -3395,6 +3395,9 @@ export interface Quote {
    * eslenmeyen ama kaybedilmek istenmeyen kolon" catch-all deseni. quote-imports
    * disinda hic yazilmaz. */
   attributes: Record<string, string> | null;
+  /** "Teklife dök" - E-Tablodan gelen donmus kalem tablosu (bkz. QuoteSpreadsheet).
+   * Sadece detay yanitinda dolu; liste yanitinda daima null gelir. */
+  itemsSpreadsheet?: QuoteSpreadsheet | null;
   items: QuoteItem[];
   opportunity: Opportunity | null;
   /** Ad-hoc revizyon takibi - sadece EN SON revizyonu tutar, PDF export'ta gosterilmez. */
@@ -3404,6 +3407,32 @@ export interface Quote {
   lastRevisedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** [row, col, value] - sadece dolu hucreler. */
+export type QuoteSpreadsheetCell = [number, number, string];
+
+/** Quote.itemsSpreadsheet - E-Tablonun secilen sayfasinin gizli sutunlari cikarilmis
+ * kopyasi; teklifin kalem tablosu (detay + PDF) budur. Backend'deki
+ * QuoteSpreadsheetSchema ile ayni sekil. */
+export interface QuoteSpreadsheet {
+  sourceSpreadsheetId?: string;
+  sourceName: string;
+  sheetName: string;
+  rowCount: number;
+  colCount: number;
+  /** Uzunlugu colCount - px. */
+  colWidths: number[];
+  /** Teklif ekraninda gizlenen sutunlar (0-based) - veride durur, detay/PDF'te
+   * gosterilmez. E-tabloda gizli olanlar ise kopyaya hic alinmaz. */
+  hiddenCols?: number[];
+  cells: QuoteSpreadsheetCell[];
+}
+
+/** Excel tablolu teklifin tablo + sistem ici (liste/istatistik) tutari. */
+export interface QuoteSpreadsheetInput {
+  spreadsheet: QuoteSpreadsheet;
+  totals: { manualSubtotal: number; manualVatAmount: number; manualCurrency: string };
 }
 
 export interface QuoteItemInput {
@@ -3429,7 +3458,9 @@ export interface QuoteItemInput {
 export interface CreateQuoteInput {
   accountId: string;
   contactId?: string;
+  /** spreadsheetInput verilirse bos gonderilir. */
   items: QuoteItemInput[];
+  spreadsheetInput?: QuoteSpreadsheetInput;
   opportunity?: { name: string; stage?: OpportunityStage; estimatedValue?: number };
   quoteDate: string;
   leadTime?: string;
@@ -3462,6 +3493,8 @@ export interface CreateQuoteInput {
 
 export interface UpdateQuoteInput {
   items?: QuoteItemInput[];
+  /** Sadece Excel tablolu tekliflerde - tablo + sistem tutari birlikte degisir. */
+  spreadsheetInput?: QuoteSpreadsheetInput;
   status?: QuoteStatus;
   /** status 'APPROVED' ise zorunlu - hangi depodan otomatik dusulecegi (bkz.
    * docs/PLAN_STOK_MALIYET.md Faz 4). */

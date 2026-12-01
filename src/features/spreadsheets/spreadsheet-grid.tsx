@@ -48,6 +48,7 @@ interface SpreadsheetGridProps {
   onColumnAutoFit?: (col: number) => void;
   /** Herkes icin ortak gizli sutunlar (0 genislikle cizilir, gezinmede atlanir). */
   hiddenColumns?: GridHiddenColumns;
+  heightClass?: string; // kapsayici yukseklik siniflari (varsayilan: ekrana gore)
 }
 
 const NO_WIDTHS: Record<string, number> = {};
@@ -224,7 +225,9 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
   }
 
   return (
-    <div className="relative h-[calc(100vh-330px)] min-h-[360px] overflow-hidden rounded-lg border border-app-border bg-white">
+    <div
+      className={`relative overflow-hidden rounded-lg border border-app-border bg-white ${props.heightClass ?? 'h-[calc(100vh-330px)] min-h-[360px]'}`}
+    >
       <div
         className="absolute top-0 left-0 z-20 border-r border-b border-app-border bg-app-bg"
         style={{ width: ROW_HEADER_WIDTH, height: HEADER_HEIGHT }}

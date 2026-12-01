@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, type Resolver } from 'react-hook-form';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from './app-shell';
 import { BackLink } from '../components/ui/back-link';
@@ -58,7 +58,17 @@ import {
   DEFAULT_QUOTE_VAT_PCT,
   DEFAULT_QUOTE_VAT_PCT_KEY,
 } from '../features/crm/tenant-settings.constants';
-import { quoteFormSchema, type QuoteFormValues } from '../features/crm/schemas';
+import {
+  quoteFormSchema,
+  spreadsheetQuoteFormSchema,
+  type QuoteFormValues,
+} from '../features/crm/schemas';
+import { QuoteSpreadsheetCard } from '../features/quote-spreadsheet/quote-spreadsheet-card';
+import { useQuoteSheetSource } from '../features/quote-spreadsheet/use-quote-sheet-source';
+import {
+  buildQuoteSpreadsheetInput,
+  quoteSheetLimitError,
+} from '../features/quote-spreadsheet/quote-spreadsheet-model';
 import {
   ApiError,
   type Account,
@@ -67,12 +77,24 @@ import {
   type OpportunityStage,
   type Product,
   type QuoteItemImportResult,
+  type QuoteSpreadsheet,
   type UpdateQuoteInput,
 } from '../lib/api';
 import { parseDecimalInput } from '../lib/decimal-input';
 import { groupQuoteItemTotals } from '../lib/quote-totals';
 import { tr } from '../i18n/tr';
 import { SETTINGS_TARGETS } from '../lib/settings-targets';
+
+const itemsResolver = zodResolver(quoteFormSchema);
+const spreadsheetResolver = zodResolver(
+  spreadsheetQuoteFormSchema,
+) as unknown as typeof itemsResolver;
+/** "Teklife dök" modunda (spreadsheetMode) urun listesi/satiri dogrulanmaz, bunun yerine
+ * sistem ici teklif tutari zorunludur - bkz. spreadsheetQuoteFormSchema. */
+const quoteFormResolver: Resolver<QuoteFormValues> = (values, context, options) =>
+  values.spreadsheetMode
+    ? spreadsheetResolver(values, context, options)
+    : itemsResolver(values, context, options);
 
 const STAGE_OPTIONS: { value: OpportunityStage; label: string }[] = (
   ['NEW', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST'] as const
@@ -117,6 +139,13 @@ export function QuoteFormPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const prefillAccountId = searchParams.get('accountId') ?? undefined;
+  // "Teklife dök" (/datasets?tab=spreadsheets): kalemler bu e-tablodan gelir.
+  const sourceSpreadsheetId = isEdit ? undefined : (searchParams.get('spreadsheetId') ?? undefined);
+  const sheetSource = useQuoteSheetSource(sourceSpreadsheetId);
+  // Kullanici duzenleyene (veya duzenleme modunda teklif yuklenene) kadar null - o zamana
+  // kadar kaynaktan uretilen kopya gecerlidir.
+  const [editedSheet, setEditedSheet] = useState<QuoteSpreadsheet | null>(null);
+  const quoteSheet = editedSheet ?? sheetSource.snapshot;
   const toast = useToast();
   const meQuery = useMeQuery();
   const assignableUsersQuery = useQuoteAssignableUsersQuery();
@@ -169,8 +198,9 @@ export function QuoteFormPage() {
     reset,
     formState: { errors, dirtyFields, isSubmitting },
   } = useForm<QuoteFormValues>({
-    resolver: zodResolver(quoteFormSchema),
+    resolver: quoteFormResolver,
     defaultValues: {
+      spreadsheetMode: Boolean(sourceSpreadsheetId),
       accountId: prefillAccountId,
       quoteDate: todayDateString(),
       items: [],
@@ -184,6 +214,7 @@ export function QuoteFormPage() {
   const selectedAccountId = watch('accountId');
   const selectedProductListId = watch('productListId');
   const watchedItems = watch('items');
+  const isSpreadsheetMode = watch('spreadsheetMode') ?? false;
   const quoteCurrency = watch('quoteCurrency') || 'TRY';
   const [exchangeRates, setExchangeRates] = useState<QuoteExchangeRatesValue>({ rates: {} });
   // Kur input'lari currency koduyla anahtarlanir (hangi quoteCurrency'ye gore
@@ -225,7 +256,11 @@ export function QuoteFormPage() {
       });
     }
     setProductGroups(reconstructedGroups);
+    setEditedSheet(quote.itemsSpreadsheet ?? null);
     reset({
+      spreadsheetMode: Boolean(quote.itemsSpreadsheet),
+      spreadsheetSubtotal: quote.manualSubtotal ?? '',
+      spreadsheetVatAmount: quote.manualVatAmount ?? '',
       accountId: quote.accountId,
       contactId: quote.contactId ?? undefined,
       quoteDate: quote.quoteDate.slice(0, 10),
@@ -618,6 +653,20 @@ export function QuoteFormPage() {
   }
 
   const onSubmit = handleSubmit(async (values) => {
+    const sheetLimitError = quoteSheet ? quoteSheetLimitError(quoteSheet) : null;
+    if (values.spreadsheetMode && (!quoteSheet || sheetLimitError)) {
+      toast.error(sheetLimitError ?? tr.quoteSpreadsheet.loadError);
+      return;
+    }
+    const spreadsheetInput =
+      values.spreadsheetMode && quoteSheet
+        ? buildQuoteSpreadsheetInput(
+            quoteSheet,
+            values.spreadsheetSubtotal,
+            values.spreadsheetVatAmount,
+            values.quoteCurrency,
+          )
+        : undefined;
     let resolvedItems: QuoteFormValues['items'];
     try {
       resolvedItems = await resolveQuickAddedProducts(values.items);
@@ -638,18 +687,21 @@ export function QuoteFormPage() {
         ...(isRevisionMode ? { revisionNote: revisionNote.trim() } : {}),
         // Validasyon + resolveQuickAddedProducts yukarida gectiyse her satirin
         // productId'si garanti doludur (hizli eklenenler de artik gercek bir urune
-        // sahip) - bkz. superRefine.
-        items: values.items.map((item) => ({
-          productId: item.productId!,
-          quantity: Number(item.quantity),
-          unitPrice: item.unitPrice ? Number(item.unitPrice) : undefined,
-          currency: item.currency || undefined,
-          discountPct: item.discountPct ? Number(item.discountPct) : 0,
-          vatPct: item.vatPct ? Number(item.vatPct) : 0,
-          brand: item.brand ?? undefined,
-          unit: item.unit || undefined,
-          groupName: resolveGroupName(item.groupId),
-        })),
+        // sahip) - bkz. superRefine. Excel tablolu teklifte satir yerine tablo gider.
+        ...(spreadsheetInput ? { spreadsheetInput } : {}),
+        items: spreadsheetInput
+          ? undefined
+          : values.items.map((item) => ({
+              productId: item.productId!,
+              quantity: Number(item.quantity),
+              unitPrice: item.unitPrice ? Number(item.unitPrice) : undefined,
+              currency: item.currency || undefined,
+              discountPct: item.discountPct ? Number(item.discountPct) : 0,
+              vatPct: item.vatPct ? Number(item.vatPct) : 0,
+              brand: item.brand ?? undefined,
+              unit: item.unit || undefined,
+              groupName: resolveGroupName(item.groupId),
+            })),
         contactId: values.contactId || null,
         quoteDate: values.quoteDate ? new Date(values.quoteDate).toISOString() : undefined,
         title: values.title || null,
@@ -701,7 +753,8 @@ export function QuoteFormPage() {
       accountId: values.accountId,
       contactId: values.contactId || undefined,
       senderId: values.senderId,
-      items: values.items.map((item) => ({
+      spreadsheetInput,
+      items: (spreadsheetInput ? [] : values.items).map((item) => ({
         productId: item.productId!,
         quantity: Number(item.quantity),
         unitPrice: item.unitPrice ? Number(item.unitPrice) : undefined,
@@ -925,76 +978,107 @@ export function QuoteFormPage() {
             {...register('title')}
           />
 
-          <QuoteItemLinesCard
-            sheetLayout
-            texts={{
-              title: tr.crm.quotes.form.summaryTitle,
-              emptyState: tr.crm.quotes.form.summaryFormEmpty,
-            }}
-            productListId={selectedProductListId}
-            productListOptions={(productListsQuery.data?.data ?? []).map((productList) => ({
-              value: productList.id,
-              label: productList.name,
-            }))}
-            productListError={errors.productListId?.message}
-            onProductListChange={(value) =>
-              setValue('productListId', value, { shouldValidate: true })
-            }
-            onRequestAddProductList={() => setIsNewProductModalOpen(true)}
-            onRequestCreateProductList={() => setIsNewProductListModalOpen(true)}
-            itemKeys={fields.map((field) => field.id)}
-            items={watchedItems ?? []}
-            itemErrors={itemRowErrors}
-            itemsError={errors.items?.message}
-            defaultVatPct={defaultVatPct}
-            onAddItem={(groupId) =>
-              append({
-                productId: '',
-                quantity: '1',
-                // Urun secilene kadar tenant'in varsayilan birimi (UnitOption.isDefault) on-secili gelir.
-                unit: unitOptionsQuery.data?.find((option) => option.isDefault)?.label ?? '',
-                unitPrice: '',
-                currency: quoteCurrency || 'TRY',
-                discountPct: '0',
-                vatPct: defaultVatPct,
-                brand: '',
-                groupId,
-              })
-            }
-            onRemoveItem={remove}
-            onMoveItem={move}
-            onItemChange={(index, field, value) =>
-              setValue(`items.${index}.${field}` as const, value as never, {
-                shouldValidate: true,
-              })
-            }
-            onRequestAddBrand={(index) => {
-              setBrandTargetIndex(index);
-              setActiveOptionModal('brand');
-            }}
-            onProductFreeTextChange={(index, text) => setValue(`items.${index}.productName`, text)}
-            groupItemsByProduct={watch('groupItemsByProduct') ?? false}
-            onGroupItemsByProductChange={handleGroupItemsByProductChange}
-            productGroups={productGroups}
-            onAddGroup={handleAddGroup}
-            onRemoveGroup={handleRemoveGroup}
-            onGroupNameChange={handleGroupNameChange}
-            groupPricingEnabled={watch('groupPricingEnabled') ?? false}
-            onGroupPricingEnabledChange={handleGroupPricingEnabledChange}
-            onGroupPriceChange={handleGroupPriceChange}
-            quoteCurrency={quoteCurrency}
-            headerActions={
-              isEdit ? undefined : <QuoteItemsExcelImport onImported={handleExcelImported} />
-            }
-            footer={
-              <QuoteExchangeRatesSection
-                quoteCurrency={quoteCurrency}
-                totalsByCurrency={summaryTotalsByCurrency}
-                value={exchangeRates}
-                onChange={setExchangeRates}
-              />
-            }
-          />
+          {isSpreadsheetMode ? (
+            <QuoteSpreadsheetCard
+              source={sourceSpreadsheetId ? sheetSource : undefined}
+              value={quoteSheet}
+              onChange={setEditedSheet}
+              onSheetChange={(sheetId) => {
+                sheetSource.selectSheet(sheetId);
+                setEditedSheet(null);
+              }}
+              totalsSlot={
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <TextField
+                    label={`${tr.quoteSpreadsheet.subtotalLabel} (${quoteCurrency})`}
+                    required
+                    inputMode="decimal"
+                    error={errors.spreadsheetSubtotal?.message}
+                    {...register('spreadsheetSubtotal')}
+                  />
+                  <TextField
+                    label={`${tr.quoteSpreadsheet.vatAmountLabel} (${quoteCurrency})`}
+                    inputMode="decimal"
+                    error={errors.spreadsheetVatAmount?.message}
+                    {...register('spreadsheetVatAmount')}
+                  />
+                </div>
+              }
+            />
+          ) : (
+            <QuoteItemLinesCard
+              sheetLayout
+              texts={{
+                title: tr.crm.quotes.form.summaryTitle,
+                emptyState: tr.crm.quotes.form.summaryFormEmpty,
+              }}
+              productListId={selectedProductListId}
+              productListOptions={(productListsQuery.data?.data ?? []).map((productList) => ({
+                value: productList.id,
+                label: productList.name,
+              }))}
+              productListError={errors.productListId?.message}
+              onProductListChange={(value) =>
+                setValue('productListId', value, { shouldValidate: true })
+              }
+              onRequestAddProductList={() => setIsNewProductModalOpen(true)}
+              onRequestCreateProductList={() => setIsNewProductListModalOpen(true)}
+              itemKeys={fields.map((field) => field.id)}
+              items={watchedItems ?? []}
+              itemErrors={itemRowErrors}
+              itemsError={errors.items?.message}
+              defaultVatPct={defaultVatPct}
+              onAddItem={(groupId) =>
+                append({
+                  productId: '',
+                  quantity: '1',
+                  // Urun secilene kadar tenant'in varsayilan birimi (UnitOption.isDefault) on-secili gelir.
+                  unit: unitOptionsQuery.data?.find((option) => option.isDefault)?.label ?? '',
+                  unitPrice: '',
+                  currency: quoteCurrency || 'TRY',
+                  discountPct: '0',
+                  vatPct: defaultVatPct,
+                  brand: '',
+                  groupId,
+                })
+              }
+              onRemoveItem={remove}
+              onMoveItem={move}
+              onItemChange={(index, field, value) =>
+                setValue(`items.${index}.${field}` as const, value as never, {
+                  shouldValidate: true,
+                })
+              }
+              onRequestAddBrand={(index) => {
+                setBrandTargetIndex(index);
+                setActiveOptionModal('brand');
+              }}
+              onProductFreeTextChange={(index, text) =>
+                setValue(`items.${index}.productName`, text)
+              }
+              groupItemsByProduct={watch('groupItemsByProduct') ?? false}
+              onGroupItemsByProductChange={handleGroupItemsByProductChange}
+              productGroups={productGroups}
+              onAddGroup={handleAddGroup}
+              onRemoveGroup={handleRemoveGroup}
+              onGroupNameChange={handleGroupNameChange}
+              groupPricingEnabled={watch('groupPricingEnabled') ?? false}
+              onGroupPricingEnabledChange={handleGroupPricingEnabledChange}
+              onGroupPriceChange={handleGroupPriceChange}
+              quoteCurrency={quoteCurrency}
+              headerActions={
+                isEdit ? undefined : <QuoteItemsExcelImport onImported={handleExcelImported} />
+              }
+              footer={
+                <QuoteExchangeRatesSection
+                  quoteCurrency={quoteCurrency}
+                  totalsByCurrency={summaryTotalsByCurrency}
+                  value={exchangeRates}
+                  onChange={setExchangeRates}
+                />
+              }
+            />
+          )}
 
           <div className="flex flex-col gap-4">
             <div>

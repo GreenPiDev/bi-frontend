@@ -49,6 +49,7 @@ import {
 import { useDrawingsQuery } from '../features/crm/use-drawings';
 import { useTenantProfileQuery } from '../features/crm/use-tenant-logo';
 import { standardQuotePdfThemeStyle } from '../features/crm/standard-quote-pdf-theme';
+import { QuoteSpreadsheetTable } from '../features/quote-spreadsheet/quote-spreadsheet-table';
 import { ShareLinkModal } from '../features/shares/share-link-modal';
 import {
   ApiError,
@@ -848,7 +849,19 @@ export function QuoteContentBody({
 
       <div className="mt-8">
         {!isPrintMode && <SectionHeader>{tr.crm.quotes.detail.itemsTitle}</SectionHeader>}
-        {quote.groupItemsByProduct ? (
+        {!isPrintMode && quote.itemsSpreadsheet && (
+          <p className="mb-2 text-xs text-app-muted">
+            {tr.quoteSpreadsheet.detailNote}{' '}
+            {tr.quoteSpreadsheet.sourceLabel(
+              `${quote.itemsSpreadsheet.sourceName} / ${quote.itemsSpreadsheet.sheetName}`,
+            )}
+          </p>
+        )}
+        {quote.itemsSpreadsheet ? (
+          // "Teklife dök": kalem tablosu E-Tablo kopyasidir; toplam Excel'de nasil
+          // yazildiysa tablonun icindedir (sistem tutari PDF'te gosterilmez).
+          <QuoteSpreadsheetTable sheet={quote.itemsSpreadsheet} isPrintMode={isPrintMode} />
+        ) : quote.groupItemsByProduct ? (
           // Gruplu teklif: grupsuz tablonun (asagidaki else kolu, Table bileseni)
           // birebir AYNI gorunumu - sadece grup baslik satirlari acik mavi arkaplanla
           // araya girer. Grupsuz tablo nasil `isPrintMode`da CSS descendant selector'lariyle
@@ -970,10 +983,15 @@ export function QuoteContentBody({
         {/* Gruplu teklifte toplam zaten yukarida, "Gruplar" ozeti ile bu tablonun
             arasinda farkli (tek satirlik) bir formatla gosterildi (bkz.
             groupedTotalsSection kullanimi) - burada TEKRAR basilmaz. */}
-        {!quote.groupItemsByProduct && totalsSection}
+        {quote.itemsSpreadsheet && !isPrintMode && (
+          <p className="mt-4 text-right text-[11px] text-app-muted">
+            {tr.quoteSpreadsheet.systemTotalNote}
+          </p>
+        )}
+        {!quote.groupItemsByProduct && !(quote.itemsSpreadsheet && isPrintMode) && totalsSection}
       </div>
 
-      {quote.itemsEntryMode === 'MANUAL_TOTAL' && !isPrintMode && (
+      {quote.itemsEntryMode === 'MANUAL_TOTAL' && !quote.itemsSpreadsheet && !isPrintMode && (
         <div className="mt-8 rounded-xl bg-white p-5 shadow-sm">
           <SectionHeader>{tr.crm.quotes.detail.attributesTitle}</SectionHeader>
           {quote.attributes && Object.keys(quote.attributes).length > 0 ? (
