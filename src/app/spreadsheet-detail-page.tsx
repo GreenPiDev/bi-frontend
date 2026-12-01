@@ -167,6 +167,31 @@ export function SpreadsheetDetailPage() {
             {!canEdit && ` · ${tr.spreadsheets.detail.readOnly}`}
           </p>
 
+          {sheets.length > 1 && (
+            <div role="tablist" className="mb-3 flex flex-wrap gap-1 border-b border-app-border">
+              {sheets.map((sheet) => {
+                const active = sheet.id === activeSheet?.id;
+                return (
+                  <button
+                    key={sheet.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => selectSheet(sheet.id)}
+                    className={clsx(
+                      '-mb-px rounded-t-lg border px-3 py-1.5 text-sm font-medium',
+                      active
+                        ? 'border-app-border border-b-app-surface bg-app-surface text-app-brand'
+                        : 'border-transparent text-app-muted hover:bg-app-bg hover:text-app-text',
+                    )}
+                  >
+                    {sheet.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {activeSheet && (
             <SpreadsheetSheetEditor
               key={activeSheet.id}
@@ -175,26 +200,6 @@ export function SpreadsheetDetailPage() {
               canEdit={canEdit}
               onDirtyChange={handleDirtyChange}
             />
-          )}
-
-          {sheets.length > 1 && (
-            <div className="mt-2 flex flex-wrap gap-1 border-t border-app-border pt-2">
-              {sheets.map((sheet) => (
-                <button
-                  key={sheet.id}
-                  type="button"
-                  onClick={() => selectSheet(sheet.id)}
-                  className={clsx(
-                    'rounded-b-lg px-3 py-1.5 text-sm font-medium',
-                    sheet.id === activeSheet?.id
-                      ? 'bg-app-surface text-app-brand shadow-sm ring-1 ring-app-border'
-                      : 'text-app-muted hover:bg-app-bg hover:text-app-text',
-                  )}
-                >
-                  {sheet.name}
-                </button>
-              ))}
-            </div>
           )}
 
           {renameOpen && (
