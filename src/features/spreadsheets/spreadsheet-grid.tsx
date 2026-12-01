@@ -37,6 +37,8 @@ interface SpreadsheetGridProps {
   getCell: (row: number, col: number) => CellContent;
   isDraft: (row: number, col: number) => boolean;
   conflicts: Map<string, CellConflictInfo>;
+  /** Sayfa ici aramada eslesen hucreler (cellKey). */
+  matchKeys?: ReadonlySet<string>;
   onSelectionChange: (selection: GridSelection) => void;
   onCommitValue: (row: number, col: number, value: string) => void;
   onClearSelection: () => void;
@@ -47,6 +49,7 @@ interface SpreadsheetGridProps {
 }
 
 const NO_WIDTHS: Record<string, number> = {};
+const NO_MATCHES: ReadonlySet<string> = new Set();
 
 function visibleRowRange(offset: number, size: number, count: number) {
   const first = Math.max(0, Math.floor(offset / ROW_HEIGHT) - OVERSCAN);
@@ -69,6 +72,7 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
   const { rows, cols, canEdit, selection, getCell, isDraft, conflicts } = props;
   const { onSelectionChange, onCommitValue } = props;
   const colWidths = props.colWidths ?? NO_WIDTHS;
+  const matchKeys = props.matchKeys ?? NO_MATCHES;
   // Surukleme sirasinda canli onizleme; birakinca kaydedilir (onColumnResize).
   const [resizePreview, setResizePreview] = useState<{ col: number; width: number } | null>(null);
   const layout = useMemo(
@@ -202,9 +206,10 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
   for (let row = rowRange.first; row <= rowRange.last; row++) {
     for (let col = colRange.first; col <= colRange.last; col++) {
       const content = getCell(row, col);
+      const key = cellKey(row, col);
       cells.push(
         <SpreadsheetGridCell
-          key={cellKey(row, col)}
+          key={key}
           row={row}
           col={col}
           left={layout.offsets[col]}
@@ -213,7 +218,8 @@ export function SpreadsheetGrid(props: SpreadsheetGridProps) {
           bgColor={content.bgColor}
           fontColor={content.fontColor}
           isDraft={isDraft(row, col)}
-          conflict={conflicts.get(cellKey(row, col))}
+          conflict={conflicts.get(key)}
+          isMatch={matchKeys.has(key)}
           onMouseDown={handleMouseDown}
           onMouseEnter={handleMouseEnter}
           onDoubleClick={handleDoubleClick}

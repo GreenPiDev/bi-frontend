@@ -1,4 +1,5 @@
 import { Baseline, PaintBucket } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/button';
 import { tr } from '../../i18n/tr';
 import { ColorPaletteButton } from './color-palette-button';
@@ -7,6 +8,8 @@ import type { CellContent } from './spreadsheet-model';
 interface SpreadsheetToolbarProps {
   canEdit: boolean;
   selectionLabel: string;
+  /** Sayfa ici arama kutusu (SpreadsheetSearchBar). */
+  search: ReactNode;
   activeCell: CellContent;
   pendingCount: number;
   isSaving: boolean;
@@ -19,6 +22,7 @@ interface SpreadsheetToolbarProps {
 export function SpreadsheetToolbar({
   canEdit,
   selectionLabel,
+  search,
   activeCell,
   pendingCount,
   isSaving,
@@ -48,6 +52,7 @@ export function SpreadsheetToolbar({
           </>
         )}
         <span className="text-sm text-app-muted">{selectionLabel}</span>
+        {search}
         {canEdit && (
           <div className="ml-auto flex items-center gap-2">
             <span

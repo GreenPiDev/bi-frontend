@@ -7,6 +7,7 @@ import type { GridSelection } from './grid-keyboard';
 import { autoFitWidth } from './spreadsheet-columns';
 import { SpreadsheetConflictModal } from './spreadsheet-conflict-modal';
 import { SpreadsheetGrid } from './spreadsheet-grid';
+import { SpreadsheetSearchBar } from './spreadsheet-search-bar';
 import {
   cellKey,
   normalizeRange,
@@ -16,6 +17,7 @@ import {
 } from './spreadsheet-model';
 import { SpreadsheetToolbar } from './spreadsheet-toolbar';
 import { useSpreadsheetEditor, type CellUpdate } from './use-spreadsheet-editor';
+import { useSpreadsheetSearch } from './use-spreadsheet-search';
 import { useUpdateColumnWidthsMutation } from './use-spreadsheets';
 
 /** Backend'in tek kayitta kabul ettigi ust sinirla ayni (MAX_CHANGES_PER_SAVE). */
@@ -71,6 +73,12 @@ export function SpreadsheetSheetEditor({
   }, [serverCells, drafts, sheet.rowCount, sheet.colCount]);
 
   const range = normalizeRange(selection.anchor, selection.focus);
+  const search = useSpreadsheetSearch({
+    serverCells,
+    drafts,
+    activeCell: selection.focus,
+    onSelectCell: (cell) => setSelection({ anchor: cell, focus: cell }),
+  });
 
   function updateSelection(patch: Partial<CellContent>) {
     const count = (range.bottom - range.top + 1) * (range.right - range.left + 1);
@@ -127,6 +135,7 @@ export function SpreadsheetSheetEditor({
       <SpreadsheetToolbar
         canEdit={canEdit}
         selectionLabel={tr.spreadsheets.toolbar.selection(rangeAddress(range))}
+        search={<SpreadsheetSearchBar search={search} />}
         activeCell={editor.getCell(selection.focus.row, selection.focus.col)}
         pendingCount={pendingCount}
         isSaving={editor.isSaving}
@@ -151,6 +160,7 @@ export function SpreadsheetSheetEditor({
           getCell={editor.getCell}
           isDraft={isDraft}
           conflicts={editor.conflicts}
+          matchKeys={search.matchKeys}
           onSelectionChange={setSelection}
           onCommitValue={handleCommitValue}
           onClearSelection={() => updateSelection({ value: null })}

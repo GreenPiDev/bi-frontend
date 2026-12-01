@@ -20,6 +20,7 @@ interface SpreadsheetGridCellProps {
   fontColor: string | null;
   isDraft: boolean;
   conflict: CellConflictInfo | undefined;
+  isMatch?: boolean;
   onMouseDown: (row: number, col: number, shiftKey: boolean) => void;
   onMouseEnter: (row: number, col: number) => void;
   onDoubleClick: (row: number, col: number) => void;
@@ -36,6 +37,7 @@ export const SpreadsheetGridCell = memo(function SpreadsheetGridCell({
   fontColor,
   isDraft,
   conflict,
+  isMatch = false,
   onMouseDown,
   onMouseEnter,
   onDoubleClick,
@@ -73,7 +75,13 @@ export const SpreadsheetGridCell = memo(function SpreadsheetGridCell({
         boxShadow: marker ? `inset 0 0 0 2px ${marker}` : undefined,
       }}
     >
-      {value}
+      {isMatch && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-yellow-300/45"
+        />
+      )}
+      <span className="relative">{value}</span>
       {marker && (
         <span
           aria-hidden="true"

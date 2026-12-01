@@ -834,6 +834,15 @@ export const tr = {
       editHint:
         "Düzenlemek için çift tıklayın veya yazmaya başlayın. Kaydet'e basana kadar kaydedilmez.",
     },
+    search: {
+      placeholder: 'Bu sayfada bul',
+      counter: (current: number, total: number) => `${current} / ${total}`,
+      total: (total: number) => `${total} sonuç`,
+      noResults: 'Sonuç yok',
+      previous: 'Önceki sonuç (Shift+Enter)',
+      next: 'Sonraki sonuç (Enter)',
+      clear: 'Aramayı temizle',
+    },
     conflict: {
       title: 'Bazı hücreler başkası tarafından değiştirildi',
       description:
