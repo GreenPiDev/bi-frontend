@@ -13,6 +13,7 @@ import { IconActionButton } from '../components/ui/icon-action-button';
 import { Modal } from '../components/ui/modal';
 import { PageHelp } from '../components/ui/page-help';
 import { TextField } from '../components/ui/text-field';
+import { Tooltip } from '../components/ui/tooltip';
 import { useToast } from '../components/ui/toast-context';
 import { hasPermission } from '../features/auth/permissions';
 import { useMeQuery } from '../features/auth/use-auth';
@@ -208,14 +209,18 @@ export function SpreadsheetDetailPage() {
                 );
               })}
               {canEdit && (
-                <span className="mb-1 ml-1">
-                  <IconActionButton
-                    icon={Plus}
-                    tooltip={tr.spreadsheets.addSheetTooltip}
+                <Tooltip content={tr.spreadsheets.addSheetTooltip}>
+                  <button
+                    type="button"
+                    aria-label={tr.spreadsheets.addSheetTooltip}
                     disabled={addSheetMutation.isPending}
                     onClick={addSheet}
-                  />
-                </span>
+                    className="-mb-px flex cursor-pointer items-center rounded-t-lg border border-transparent px-2.5 py-1.5 text-app-muted hover:bg-app-bg hover:text-app-text disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {/* Sekme yazisiyla ayni satir yuksekligi (text-sm = 20px) */}
+                    <Plus size={16} className="my-0.5" />
+                  </button>
+                </Tooltip>
               )}
             </div>
           )}
