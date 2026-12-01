@@ -9,6 +9,7 @@ import { useToast } from '../components/ui/toast-context';
 import { hasPermission } from '../features/auth/permissions';
 import { useMeQuery } from '../features/auth/use-auth';
 import { useIsPageModuleAccessible } from '../features/crm/use-page-access';
+import { SpreadsheetCreateModal } from '../features/spreadsheets/spreadsheet-create-modal';
 import { SpreadsheetReplaceModal } from '../features/spreadsheets/spreadsheet-replace-modal';
 import { SpreadsheetUploadModal } from '../features/spreadsheets/spreadsheet-upload-modal';
 import {
@@ -48,6 +49,7 @@ export function SpreadsheetsListContent() {
   });
   const deleteMutation = useDeleteSpreadsheetMutation();
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [replacing, setReplacing] = useState<SpreadsheetSummary | undefined>(undefined);
   const [deleting, setDeleting] = useState<SpreadsheetSummary | undefined>(undefined);
 
@@ -80,7 +82,7 @@ export function SpreadsheetsListContent() {
       key: 'file',
       header: tr.spreadsheets.fileColumn,
       className: 'text-app-muted',
-      render: (s) => s.originalFileName,
+      render: (s) => s.originalFileName || tr.spreadsheets.blankFileName,
     },
     {
       key: 'sheetCount',
@@ -168,9 +170,14 @@ export function SpreadsheetsListContent() {
           />
         </div>
         {canCreate && (
-          <Button type="button" onClick={() => setUploadOpen(true)}>
-            {tr.spreadsheets.uploadButton}
-          </Button>
+          <>
+            <Button type="button" variant="secondary" onClick={() => setCreateOpen(true)}>
+              {tr.spreadsheets.createButton}
+            </Button>
+            <Button type="button" onClick={() => setUploadOpen(true)}>
+              {tr.spreadsheets.uploadButton}
+            </Button>
+          </>
         )}
       </div>
 
@@ -200,6 +207,13 @@ export function SpreadsheetsListContent() {
         <SpreadsheetUploadModal
           onClose={() => setUploadOpen(false)}
           onUploaded={(spreadsheet) => navigate(`/datasets/spreadsheets/${spreadsheet.id}`)}
+        />
+      )}
+
+      {createOpen && (
+        <SpreadsheetCreateModal
+          onClose={() => setCreateOpen(false)}
+          onCreated={(spreadsheet) => navigate(`/datasets/spreadsheets/${spreadsheet.id}`)}
         />
       )}
 

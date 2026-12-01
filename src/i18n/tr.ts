@@ -875,14 +875,17 @@ export const tr = {
       noResults: 'Aramanızla eşleşen e-tablo bulunamadı.',
       loadError: 'E-tablolar yüklenemedi.',
       meta: (fileName: string, sheetCount: number, updatedAt: string) =>
-        `${fileName} · ${sheetCount} sayfa · ${updatedAt}`,
+        `${fileName || 'Sıfırdan oluşturuldu'} · ${sheetCount} sayfa · ${updatedAt}`,
     },
     systemTotalNote: 'Aşağıdaki tutar sadece sistem içinde kullanılır, PDF’te görünmez.',
   },
   spreadsheets: {
     listTitle: 'E-Tablolar',
     uploadButton: 'Excel Yükle',
-    empty: 'Henüz e-tablo yok. Ekibinizle birlikte düzenlemek için bir Excel dosyası yükleyin.',
+    createButton: 'Excel Oluştur',
+    blankFileName: 'Sıfırdan oluşturuldu',
+    empty:
+      'Henüz e-tablo yok. Ekibinizle birlikte düzenlemek için bir Excel dosyası yükleyin veya sıfırdan oluşturun.',
     loading: 'E-tablolar yükleniyor...',
     searchPlaceholder: 'Tablo veya dosya adı ara',
     nameColumn: 'Ad',
@@ -912,6 +915,19 @@ export const tr = {
       `"${name}" tablosunu silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`,
     deleteSuccess: 'E-tablo silindi.',
     deleteError: 'E-tablo silinemedi.',
+    create: {
+      title: 'Excel Oluştur',
+      subtitle: 'Boş bir e-tablo oluşturulur ve düzenlemek için hemen açılır.',
+      nameLabel: 'Tablo adı',
+      namePlaceholder: 'Örn. 2027 Bütçe Planı',
+      nameRequired: 'Tablo adı zorunludur.',
+      nameTooLong: 'Tablo adı en fazla 200 karakter olabilir.',
+      submit: 'Oluştur',
+      submitting: 'Oluşturuluyor...',
+      cancel: 'Vazgeç',
+      success: 'E-tablo oluşturuldu.',
+      error: 'E-tablo oluşturulamadı.',
+    },
     upload: {
       title: 'Excel Yükle',
       subtitle:
@@ -947,7 +963,8 @@ export const tr = {
       loading: 'Tablo yükleniyor...',
       loadError: 'Tablo yüklenemedi.',
       notFound: 'Tablo bulunamadı.',
-      meta: (fileName: string, createdBy: string) => `${fileName} · ${createdBy} yükledi`,
+      meta: (fileName: string, createdBy: string) =>
+        fileName ? `${fileName} · ${createdBy} yükledi` : `${createdBy} oluşturdu`,
       readOnly: 'Bu tabloyu yalnızca görüntüleyebilirsiniz.',
       renameTooltip: 'Yeniden adlandır',
       copyLinkTooltip: 'Bağlantıyı kopyala (yalnızca giriş yapmış ekip üyeleri açabilir)',

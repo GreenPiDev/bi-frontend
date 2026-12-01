@@ -47,6 +47,7 @@ const actionLabels: Record<string, string> = {
   UPDATE_PROFILE: 'Profilini Güncelledi',
   CHANGE_PASSWORD: 'Şifresini Değiştirdi',
   SPREADSHEET_UPLOADED: 'E-Tablo Yükledi',
+  SPREADSHEET_CREATED: 'E-Tablo Oluşturdu',
   SPREADSHEET_CELLS_UPDATED: 'E-Tabloda Değişiklik Yaptı',
   SPREADSHEET_RENAMED: 'E-Tabloyu Yeniden Adlandırdı',
   SPREADSHEET_REPLACED: 'E-Tablonun Dosyasını Değiştirdi',

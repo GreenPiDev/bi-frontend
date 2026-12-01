@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import {
+  createBlankSpreadsheet,
   deleteSpreadsheet,
   getSpreadsheet,
   getSpreadsheetCells,
@@ -71,6 +72,14 @@ export function useUploadSpreadsheetMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: uploadSpreadsheet,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SPREADSHEETS_QUERY_KEY }),
+  });
+}
+
+export function useCreateBlankSpreadsheetMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createBlankSpreadsheet,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SPREADSHEETS_QUERY_KEY }),
   });
 }

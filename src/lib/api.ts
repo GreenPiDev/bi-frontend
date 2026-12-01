@@ -5302,6 +5302,13 @@ export function uploadSpreadsheet(input: {
   return request('/spreadsheets', { method: 'POST', body: formData });
 }
 
+export function createBlankSpreadsheet(name: string): Promise<SpreadsheetDetail> {
+  return request('/spreadsheets/blank', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+}
+
 export function renameSpreadsheet(id: string, name: string): Promise<SpreadsheetDetail> {
   return request(`/spreadsheets/${id}`, {
     method: 'PATCH',
