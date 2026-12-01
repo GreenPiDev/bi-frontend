@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import {
+  addSpreadsheetSheet,
   createBlankSpreadsheet,
   deleteSpreadsheet,
   getSpreadsheet,
@@ -81,6 +82,23 @@ export function useCreateBlankSpreadsheetMutation() {
   return useMutation({
     mutationFn: createBlankSpreadsheet,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SPREADSHEETS_QUERY_KEY }),
+  });
+}
+
+/** Tabloya yeni (bos) sayfa sekmesi ekler. */
+export function useAddSpreadsheetSheetMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name?: string) => addSpreadsheetSheet(id, name),
+    onSuccess: (sheet) => {
+      // Yeni sekmeye hemen gecilebilsin diye once onbellege eklenir, sonra dogrulanir.
+      queryClient.setQueryData<SpreadsheetDetail>([...SPREADSHEETS_QUERY_KEY, id], (old) =>
+        old && !old.sheets.some((s) => s.id === sheet.id)
+          ? { ...old, sheets: [...old.sheets, sheet], sheetCount: old.sheetCount + 1 }
+          : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: [...SPREADSHEETS_QUERY_KEY, id] });
+    },
   });
 }
 
@@ -207,5 +225,16 @@ export function useSpreadsheetReplacedRealtimeSync(id: string, onReplaced: (by: 
     queryClient.removeQueries({ queryKey: [...SPREADSHEETS_QUERY_KEY, id, 'sheets'] });
     void queryClient.invalidateQueries({ queryKey: [...SPREADSHEETS_QUERY_KEY, id] });
     onReplaced(event.updatedByName);
+  });
+}
+
+const SHEETS_UPDATED_EVENT = 'spreadsheets.sheets.updated';
+
+/** Baska bir kullanici sayfa ekleyince sekme listesi tablo acik olan herkeste guncellenir. */
+export function useSpreadsheetSheetsRealtimeSync(id: string) {
+  const queryClient = useQueryClient();
+  useRealtimeEvent<{ spreadsheetId: string }>(SHEETS_UPDATED_EVENT, (event) => {
+    if (event.spreadsheetId !== id) return;
+    void queryClient.invalidateQueries({ queryKey: [...SPREADSHEETS_QUERY_KEY, id], exact: true });
   });
 }

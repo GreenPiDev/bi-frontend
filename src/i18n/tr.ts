@@ -74,7 +74,7 @@ export const tr = {
     spreadsheets:
       'Excel dosyalarınızı (örneğin stok listenizi) yükleyip ekibinizle birlikte düzenleyebilirsiniz. Yapılan değişiklikler "Kaydet"e basılana kadar kaydedilmez; kimin neyi değiştirdiğini Ayarlar > Denetim Kaydı\'ndan takip edebilirsiniz.',
     spreadsheetDetail:
-      'Hücreye çift tıklayarak veya yazmaya başlayarak değeri değiştirin; araç çubuğundan hücre ve yazı rengini ayarlayın. Değiştirdiğiniz hücreler turuncu çerçeveyle işaretlenir ve "Kaydet"e basınca kaydedilir. Başka biri kaydettiğinde tablo otomatik güncellenir.',
+      'Hücreye çift tıklayarak veya yazmaya başlayarak değeri değiştirin; araç çubuğundan hücre ve yazı rengini ayarlayın. Değiştirdiğiniz hücreler turuncu çerçeveyle işaretlenir ve "Kaydet"e basınca kaydedilir. Sekmelerin yanındaki "+" ile yeni sayfa ekleyebilirsiniz. Başka biri kaydettiğinde tablo otomatik güncellenir.',
     dashboards:
       'Ekiplerinizin oluşturduğu tüm panoları buradan görüntüleyip yenisini oluşturabilirsiniz. Her pano, verilerinizi grafik ve KPI kartlarıyla özetler.',
     dashboardView:
@@ -1024,6 +1024,9 @@ export const tr = {
       'Kaydedilmemiş değişiklikleriniz var. Sayfadan ayrılırsanız kaybolacak. Devam edilsin mi?',
     unsavedSheetConfirm:
       'Bu sayfada kaydedilmemiş değişiklikleriniz var. Sayfa değiştirirseniz kaybolacak. Devam edilsin mi?',
+    addSheetTooltip: 'Yeni sayfa ekle',
+    addSheetSuccess: (name: string) => `"${name}" sayfası eklendi.`,
+    addSheetError: 'Sayfa eklenemedi.',
   },
   datasets: {
     title: 'Veri Kümeleri',

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { clsx } from 'clsx';
-import { Link2, Pencil } from 'lucide-react';
+import { Link2, Pencil, Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useParams } from 'react-router-dom';
@@ -19,9 +19,11 @@ import { useMeQuery } from '../features/auth/use-auth';
 import { SpreadsheetSheetEditor } from '../features/spreadsheets/spreadsheet-sheet-editor';
 import { useUnsavedChangesGuard } from '../features/spreadsheets/use-unsaved-changes-guard';
 import {
+  useAddSpreadsheetSheetMutation,
   useRenameSpreadsheetMutation,
   useSpreadsheetColumnsRealtimeSync,
   useSpreadsheetReplacedRealtimeSync,
+  useSpreadsheetSheetsRealtimeSync,
   useSpreadsheetQuery,
 } from '../features/spreadsheets/use-spreadsheets';
 import { ApiError, type SpreadsheetDetail } from '../lib/api';
@@ -96,6 +98,8 @@ export function SpreadsheetDetailPage() {
   const toast = useToast();
   const spreadsheetQuery = useSpreadsheetQuery(id);
   useSpreadsheetColumnsRealtimeSync(id);
+  useSpreadsheetSheetsRealtimeSync(id);
+  const addSheetMutation = useAddSpreadsheetSheetMutation(id);
   useSpreadsheetReplacedRealtimeSync(id, (by) =>
     toast.info(tr.spreadsheets.replace.remoteReplaced(by)),
   );
@@ -124,6 +128,17 @@ export function SpreadsheetDetailPage() {
     if (sheetId === activeSheet?.id) return;
     if (dirty) setPendingSheetId(sheetId);
     else setActiveSheetId(sheetId);
+  }
+
+  function addSheet() {
+    addSheetMutation.mutate(undefined, {
+      onSuccess: (sheet) => {
+        toast.success(tr.spreadsheets.addSheetSuccess(sheet.name));
+        selectSheet(sheet.id);
+      },
+      onError: (error) =>
+        toast.error(error instanceof ApiError ? error.message : tr.spreadsheets.addSheetError),
+    });
   }
 
   return (
@@ -167,8 +182,11 @@ export function SpreadsheetDetailPage() {
             {!canEdit && ` · ${tr.spreadsheets.detail.readOnly}`}
           </p>
 
-          {sheets.length > 1 && (
-            <div role="tablist" className="mb-3 flex flex-wrap gap-1 border-b border-app-border">
+          {(sheets.length > 1 || canEdit) && (
+            <div
+              role="tablist"
+              className="mb-3 flex flex-wrap items-end gap-1 border-b border-app-border"
+            >
               {sheets.map((sheet) => {
                 const active = sheet.id === activeSheet?.id;
                 return (
@@ -189,6 +207,16 @@ export function SpreadsheetDetailPage() {
                   </button>
                 );
               })}
+              {canEdit && (
+                <span className="mb-1 ml-1">
+                  <IconActionButton
+                    icon={Plus}
+                    tooltip={tr.spreadsheets.addSheetTooltip}
+                    disabled={addSheetMutation.isPending}
+                    onClick={addSheet}
+                  />
+                </span>
+              )}
             </div>
           )}
 

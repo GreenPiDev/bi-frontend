@@ -5309,6 +5309,13 @@ export function createBlankSpreadsheet(name: string): Promise<SpreadsheetDetail>
   });
 }
 
+export function addSpreadsheetSheet(id: string, name?: string): Promise<SpreadsheetSheet> {
+  return request(`/spreadsheets/${id}/sheets`, {
+    method: 'POST',
+    body: JSON.stringify(name ? { name } : {}),
+  });
+}
+
 export function renameSpreadsheet(id: string, name: string): Promise<SpreadsheetDetail> {
   return request(`/spreadsheets/${id}`, {
     method: 'PATCH',
