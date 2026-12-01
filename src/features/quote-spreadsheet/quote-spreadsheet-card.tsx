@@ -16,13 +16,15 @@ interface QuoteSpreadsheetCardProps {
   onSheetChange?: (sheetId: string) => void;
   /** Sistem ici tutar alanlari (react-hook-form'a sayfada baglanir). */
   totalsSlot: ReactNode;
+  /** Verilirse baslikta "Excel tablosunu kaldır" gosterilir (urun secimine donus). */
+  onRemove?: () => void;
 }
 
 const texts = tr.quoteSpreadsheet;
 
 /** "Teklife dök": /teklifler/yeni'de urun listesi karti yerine gosterilen Excel tablosu. */
 export function QuoteSpreadsheetCard(props: QuoteSpreadsheetCardProps) {
-  const { source, value, onChange, onSheetChange, totalsSlot } = props;
+  const { source, value, onChange, onSheetChange, totalsSlot, onRemove } = props;
   const limitError = value ? quoteSheetLimitError(value) : null;
   const hiddenCount = source?.sheet?.hiddenCols.length ?? 0;
 
@@ -30,11 +32,23 @@ export function QuoteSpreadsheetCard(props: QuoteSpreadsheetCardProps) {
     <div className="flex flex-col gap-4 rounded-lg border border-app-border bg-app-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-app-text">{texts.title}</h2>
-        {value && (
-          <span className="text-xs text-app-muted">
-            {texts.sourceLabel(`${value.sourceName} / ${value.sheetName}`)}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {value && (
+            <span className="text-xs text-app-muted">
+              {texts.sourceLabel(`${value.sourceName} / ${value.sheetName}`)}
+            </span>
+          )}
+          {onRemove && (
+            <button
+              type="button"
+              title={texts.removeHint}
+              onClick={onRemove}
+              className="text-xs font-semibold text-app-danger hover:underline"
+            >
+              {texts.removeButton}
+            </button>
+          )}
+        </div>
       </div>
 
       {source && source.sheets.length > 1 && (

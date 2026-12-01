@@ -31,7 +31,9 @@ import { QuoteItemLinesCard, type QuoteProductGroup } from '../features/crm/quot
 import { QuoteItemsExcelImport } from '../features/crm/quote-items-excel-import';
 import { QuoteNewContactModal } from '../features/crm/quote-new-contact-modal';
 import { useAccountQuery } from '../features/crm/use-accounts';
+import { hasPermission } from '../features/auth/permissions';
 import { useMeQuery } from '../features/auth/use-auth';
+import { useIsPageModuleAccessible } from '../features/crm/use-page-access';
 import {
   QuoteExchangeRatesSection,
   type QuoteExchangeRatesValue,
@@ -78,6 +80,7 @@ import {
   type Product,
   type QuoteItemImportResult,
   type QuoteSpreadsheet,
+  type SpreadsheetSummary,
   type UpdateQuoteInput,
 } from '../lib/api';
 import { parseDecimalInput } from '../lib/decimal-input';
@@ -137,10 +140,14 @@ export function QuoteFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const prefillAccountId = searchParams.get('accountId') ?? undefined;
   // "Teklife dök" (/datasets?tab=spreadsheets): kalemler bu e-tablodan gelir.
-  const sourceSpreadsheetId = isEdit ? undefined : (searchParams.get('spreadsheetId') ?? undefined);
+  // "Excel'den İçe Aktar > Kayıtlı e-tablolardan seç" ile sayfa icinden de secilebilir.
+  const [pickedSpreadsheetId, setPickedSpreadsheetId] = useState<string | undefined>(undefined);
+  const sourceSpreadsheetId = isEdit
+    ? undefined
+    : (pickedSpreadsheetId ?? searchParams.get('spreadsheetId') ?? undefined);
   const sheetSource = useQuoteSheetSource(sourceSpreadsheetId);
   // Kullanici duzenleyene (veya duzenleme modunda teklif yuklenene) kadar null - o zamana
   // kadar kaynaktan uretilen kopya gecerlidir.
@@ -148,6 +155,9 @@ export function QuoteFormPage() {
   const quoteSheet = editedSheet ?? sheetSource.snapshot;
   const toast = useToast();
   const meQuery = useMeQuery();
+  const spreadsheetsAccessible = useIsPageModuleAccessible('spreadsheets');
+  const canPickSpreadsheet =
+    spreadsheetsAccessible && hasPermission(meQuery.data?.permissions, 'spreadsheets', 'VIEW');
   const assignableUsersQuery = useQuoteAssignableUsersQuery();
   const productListsQuery = useProductListsQuery();
   const unitOptionsQuery = useUnitOptionsQuery();
@@ -529,6 +539,14 @@ export function QuoteFormPage() {
   // (result.format). Gruplu dosya her zaman gruplu akışa gider. Grupsuz dosya, form
   // gruplu moddaysa satırlar kaybolmasın diye (gruplu görünüm sadece gruba bağlı
   // satırları listeler) adı boş yeni bir gruba konur - kullanıcı grup adını yazar.
+  // Kayitli e-tablo secilince urun satirlari yerine teklifin Excel tablosu kullanilir;
+  // girilmis urun satirlari bu modda gonderilmez.
+  function handlePickSpreadsheet(spreadsheet: SpreadsheetSummary) {
+    setPickedSpreadsheetId(spreadsheet.id);
+    setEditedSheet(null);
+    setValue('spreadsheetMode', true);
+  }
+
   function handleExcelImported(result: QuoteItemImportResult) {
     if (result.format === 'GROUPED' || watch('groupItemsByProduct')) {
       handleGroupedItemsImported(result);
@@ -987,6 +1005,22 @@ export function QuoteFormPage() {
                 sheetSource.selectSheet(sheetId);
                 setEditedSheet(null);
               }}
+              onRemove={
+                isEdit
+                  ? undefined
+                  : () => {
+                      setPickedSpreadsheetId(undefined);
+                      setEditedSheet(null);
+                      setSearchParams(
+                        (params) => {
+                          params.delete('spreadsheetId');
+                          return params;
+                        },
+                        { replace: true },
+                      );
+                      setValue('spreadsheetMode', false);
+                    }
+              }
               totalsSlot={
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <TextField
@@ -1067,7 +1101,12 @@ export function QuoteFormPage() {
               onGroupPriceChange={handleGroupPriceChange}
               quoteCurrency={quoteCurrency}
               headerActions={
-                isEdit ? undefined : <QuoteItemsExcelImport onImported={handleExcelImported} />
+                isEdit ? undefined : (
+                  <QuoteItemsExcelImport
+                    onImported={handleExcelImported}
+                    onPickSpreadsheet={canPickSpreadsheet ? handlePickSpreadsheet : undefined}
+                  />
+                )
               }
               footer={
                 <QuoteExchangeRatesSection

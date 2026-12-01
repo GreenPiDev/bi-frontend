@@ -770,6 +770,18 @@ export const tr = {
     vatAmountLabel: 'KDV tutarı',
     subtotalRequired: 'Teklif tutarı gerekli.',
     detailNote: 'Bu teklifin kalemleri bir e-tablodan aktarıldı.',
+    removeButton: 'Excel tablosunu kaldır',
+    removeHint: 'Ürün seçerek devam etmek için',
+    picker: {
+      title: 'Kayıtlı E-Tablolardan Seç',
+      subtitle: 'Seçtiğiniz e-tablo bu teklifin ürün listesi olarak eklenir.',
+      searchPlaceholder: 'E-tablo adı ara',
+      empty: 'Sistemde kayıtlı e-tablo yok.',
+      noResults: 'Aramanızla eşleşen e-tablo bulunamadı.',
+      loadError: 'E-tablolar yüklenemedi.',
+      meta: (fileName: string, sheetCount: number, updatedAt: string) =>
+        `${fileName} · ${sheetCount} sayfa · ${updatedAt}`,
+    },
     systemTotalNote: 'Aşağıdaki tutar sadece sistem içinde kullanılır, PDF’te görünmez.',
   },
   spreadsheets: {
@@ -3801,6 +3813,10 @@ export const tr = {
           templateMenuButton: 'Örnek Excel',
           templateButton: 'Grupsuz Teklif Şablonu',
           importing: 'İçe aktarılıyor...',
+          importFromFile: 'Bilgisayardan dosya seç',
+          importFromSpreadsheet: 'Kayıtlı e-tablolardan seç',
+          importFromSpreadsheetHint:
+            'E-Tablolar’a yüklenmiş bir Excel’i ürün listesi olarak kullanın; tablo teklife düzenlenebilir şekilde eklenir.',
           importTooltip:
             'Grupsuz ya da gruplu örnek şablondaki ürünleri teklife ekler; dosyanın hangi şablonda olduğu otomatik anlaşılır. Gruplu dosyada gruplar oluşturulur, grup fiyatlarını sonra elle girersiniz. Sistemde kayıtlı olmayan ürünler, dosya adı ve yükleme tarihiyle adlandırılan yeni bir ürün listesine kaydedilir.',
           templateTooltip:
