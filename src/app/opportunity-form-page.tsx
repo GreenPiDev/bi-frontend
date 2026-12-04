@@ -6,6 +6,7 @@ import { AppShell } from './app-shell';
 import { BackLink } from '../components/ui/back-link';
 import { Button } from '../components/ui/button';
 import { DateField } from '../components/ui/date-field';
+import { DecimalField } from '../components/ui/decimal-field';
 import { DateTimeField } from '../components/ui/date-time-field';
 import { FormError } from '../components/ui/form-error';
 import { MultiSelect } from '../components/ui/multi-select';
@@ -13,7 +14,6 @@ import { Select } from '../components/ui/select';
 import { Switch } from '../components/ui/switch';
 import { TextareaField } from '../components/ui/textarea-field';
 import { TextField } from '../components/ui/text-field';
-import { ThousandsNumberField } from '../components/ui/thousands-number-field';
 import { useToast } from '../components/ui/toast-context';
 import { AccountAutocomplete } from '../features/crm/account-autocomplete';
 import { useAssignableCalendarUsersQuery } from '../features/crm/use-calendar-events';
@@ -30,6 +30,7 @@ import {
   type OpportunityStage,
 } from '../lib/api';
 import { tr } from '../i18n/tr';
+import { parseOptionalDecimalInput } from '../lib/decimal-input';
 
 const STAGE_OPTIONS: { value: OpportunityStage; label: string }[] = (
   ['NEW', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST'] as const
@@ -109,8 +110,11 @@ export function OpportunityFormPage() {
       accountId: values.accountId,
       name: values.name,
       stage: values.stage,
-      estimatedValue: values.estimatedValue ? Number(values.estimatedValue) : undefined,
-      estimatedValueCurrency: values.estimatedValue ? values.estimatedValueCurrency : undefined,
+      estimatedValue: parseOptionalDecimalInput(values.estimatedValue),
+      estimatedValueCurrency:
+        parseOptionalDecimalInput(values.estimatedValue) !== undefined
+          ? values.estimatedValueCurrency
+          : undefined,
       description: values.description ? values.description.trim() : undefined,
       occurredAt: new Date(values.occurredAt).toISOString(),
     };
@@ -225,12 +229,12 @@ export function OpportunityFormPage() {
                   name="estimatedValue"
                   control={control}
                   render={({ field }) => (
-                    <ThousandsNumberField
+                    <DecimalField
                       label={tr.crm.opportunities.form.valueLabel}
                       hint={tr.crm.opportunities.form.valueHint}
                       error={errors.estimatedValue?.message}
                       value={field.value}
-                      onChange={field.onChange}
+                      onValueChange={field.onChange}
                     />
                   )}
                 />

@@ -11,7 +11,7 @@ import { SettingsNavigateLink } from '../components/ui/settings-navigate-link';
 import { Switch } from '../components/ui/switch';
 import { TextareaField } from '../components/ui/textarea-field';
 import { TextField } from '../components/ui/text-field';
-import { ThousandsNumberField } from '../components/ui/thousands-number-field';
+import { DecimalField } from '../components/ui/decimal-field';
 import { useToast } from '../components/ui/toast-context';
 import { AccountAutocomplete } from '../features/crm/account-autocomplete';
 import { AddIbanOptionModal } from '../features/crm/add-iban-option-modal';
@@ -86,7 +86,7 @@ import {
   type SpreadsheetSummary,
   type UpdateQuoteInput,
 } from '../lib/api';
-import { parseDecimalInput } from '../lib/decimal-input';
+import { parseDecimalInput, parseOptionalDecimalInput } from '../lib/decimal-input';
 import { groupQuoteItemTotals } from '../lib/quote-totals';
 import { tr } from '../i18n/tr';
 import { SETTINGS_TARGETS } from '../lib/settings-targets';
@@ -703,7 +703,7 @@ export function QuoteFormPage() {
     if (enabled) {
       for (const group of productGroups) {
         const name = group.name.trim();
-        if (name) prices[name] = Number(group.price) || 0;
+        if (name) prices[name] = parseDecimalInput(group.price) || 0;
       }
     }
     return { groupPricingEnabled: enabled, groupPrices: enabled ? prices : null };
@@ -830,7 +830,7 @@ export function QuoteFormPage() {
             opportunity: {
               name: values.opportunityName,
               stage: values.opportunityStage,
-              estimatedValue: values.opportunityValue ? Number(values.opportunityValue) : undefined,
+              estimatedValue: parseOptionalDecimalInput(values.opportunityValue),
             },
           }
         : {}),
@@ -1254,12 +1254,12 @@ export function QuoteFormPage() {
                     name="opportunityValue"
                     control={control}
                     render={({ field }) => (
-                      <ThousandsNumberField
+                      <DecimalField
                         label={tr.crm.quotes.form.opportunityValueLabel}
                         hint={tr.crm.quotes.form.opportunityValueHint}
                         error={errors.opportunityValue?.message}
                         value={field.value}
-                        onChange={field.onChange}
+                        onValueChange={field.onChange}
                       />
                     )}
                   />

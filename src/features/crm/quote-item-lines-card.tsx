@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react';
 import { type DragEvent, type ReactNode, useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { DecimalField } from '../../components/ui/decimal-field';
 import { FormError } from '../../components/ui/form-error';
 import { IconActionButton } from '../../components/ui/icon-action-button';
 import { Select } from '../../components/ui/select';
@@ -9,12 +10,7 @@ import { SheetTable } from '../../components/ui/sheet-table';
 import { Table, type TableColumn } from '../../components/ui/table';
 import { TextField } from '../../components/ui/text-field';
 import { convertCurrencyAmount, getProduct } from '../../lib/api';
-import {
-  formatDecimalInputChange,
-  formatDecimalTyping,
-  parseDecimalInput,
-  skipGroupingSpaceOnDelete,
-} from '../../lib/decimal-input';
+import { parseDecimalInput } from '../../lib/decimal-input';
 import {
   computeLineTotal,
   formatCurrencyAmount,
@@ -281,7 +277,7 @@ export function QuoteItemLinesCard({
     isGroupedMode && groupPricingEnabled
       ? (productGroups ?? [])
           .filter((group) => items.some((item) => item.groupId === group.id))
-          .reduce((sum, group) => sum + (Number(group.price) || 0), 0)
+          .reduce((sum, group) => sum + (parseDecimalInput(group.price) || 0), 0)
       : 0;
   const summaryTotalsByCurrency = [...baseTotalsByCurrency];
   if (groupPriceSum > 0) {
@@ -443,20 +439,13 @@ export function QuoteItemLinesCard({
       header: tr.crm.quotes.form.quantityLabel,
       className: columnClass(sheetLayout ? 'w-[6%]' : 'w-[7%]', 'align-top', 'sheet-num'),
       render: (row) => (
-        <TextField
-          type="text"
-          inputMode="decimal"
+        <DecimalField
           name={`items.${row.index}.quantity`}
           label={tr.crm.quotes.form.quantityLabel}
           hideLabel
           error={itemErrors?.[row.index]?.quantity}
-          // Her 3 basamakta bir gorsel bosluk (bkz. formatDecimalTyping) - urun
-          // seciminden/kayitli tekliften gelen bicimsiz degerler de ayni gorunur.
-          value={formatDecimalTyping(items[row.index]?.quantity ?? '')}
-          onChange={(event) =>
-            onItemChange(row.index, 'quantity', formatDecimalInputChange(event.target))
-          }
-          onKeyDown={skipGroupingSpaceOnDelete}
+          value={items[row.index]?.quantity}
+          onValueChange={(value) => onItemChange(row.index, 'quantity', value)}
         />
       ),
     },
@@ -491,20 +480,13 @@ export function QuoteItemLinesCard({
       render: (row) => {
         const currency = items[row.index]?.currency || 'TRY';
         return (
-          <TextField
-            type="text"
-            inputMode="decimal"
+          <DecimalField
             name={`items.${row.index}.unitPrice`}
             label={tr.crm.quotes.form.unitPriceLabel(currency)}
             hideLabel
             error={itemErrors?.[row.index]?.unitPrice}
-            // Her 3 basamakta bir gorsel bosluk (bkz. formatDecimalTyping) - urun
-            // seciminden/kayitli tekliften gelen bicimsiz degerler de ayni gorunur.
-            value={formatDecimalTyping(items[row.index]?.unitPrice ?? '')}
-            onChange={(event) =>
-              onItemChange(row.index, 'unitPrice', formatDecimalInputChange(event.target))
-            }
-            onKeyDown={skipGroupingSpaceOnDelete}
+            value={items[row.index]?.unitPrice}
+            onValueChange={(value) => onItemChange(row.index, 'unitPrice', value)}
           />
         );
       },
@@ -807,14 +789,11 @@ export function QuoteItemLinesCard({
                   </div>
 
                   {groupPricingEnabled && (
-                    <TextField
+                    <DecimalField
                       label={tr.crm.quotes.form.groupPriceLabel}
                       hint={tr.crm.quotes.form.groupPriceHint}
-                      inputMode="decimal"
-                      value={group.price ?? ''}
-                      onChange={(event) =>
-                        onGroupPriceChange?.(group.id, sanitizeDecimalInput(event.target.value))
-                      }
+                      value={group.price}
+                      onValueChange={(value) => onGroupPriceChange?.(group.id, value)}
                     />
                   )}
 

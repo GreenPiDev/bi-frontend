@@ -125,6 +125,12 @@ export function parseDecimalInput(raw: string | undefined): number {
   return canonical ? Number(canonical) : Number.NaN;
 }
 
+/** Opsiyonel alanlar icin `parseDecimalInput`: bos/gecersiz metinde undefined. */
+export function parseOptionalDecimalInput(raw: string | undefined): number | undefined {
+  const value = parseDecimalInput(raw);
+  return Number.isNaN(value) ? undefined : value;
+}
+
 /** Zod `transform`'u icin: gecerliyse "1234.56" bicimi, degilse metni aynen birakir
  * (gecersiz deger zaten ondeki `refine` ile reddedilir). */
 export function normalizeDecimalString(raw: string): string {
