@@ -4,12 +4,14 @@ import {
   deactivateDemoUser,
   extendDemoUser,
   flushAllTenantCaches,
+  getPlatformContactSubmissions,
   getPlatformDemoUsers,
   getPlatformModuleDefinitions,
   getPlatformPageModules,
   getPlatformTenantModules,
   getPlatformTenants,
   resetTenantAdminPassword,
+  setContactSubmissionHandled,
   setPlatformPageModule,
   setPlatformTenantModule,
   updateTenantAdminEmail,
@@ -23,6 +25,26 @@ import {
 } from '../../lib/api';
 
 export const PLATFORM_TENANTS_QUERY_KEY = ['platform-admin', 'tenants'];
+
+const CONTACT_SUBMISSIONS_QUERY_KEY = ['platform-admin', 'contact-submissions'];
+
+export function usePlatformContactSubmissionsQuery() {
+  return useQuery({
+    queryKey: CONTACT_SUBMISSIONS_QUERY_KEY,
+    queryFn: getPlatformContactSubmissions,
+  });
+}
+
+export function useSetContactSubmissionHandledMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, handled }: { id: string; handled: boolean }) =>
+      setContactSubmissionHandled(id, handled),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: CONTACT_SUBMISSIONS_QUERY_KEY });
+    },
+  });
+}
 
 export function usePlatformDemoUsersQuery() {
   return useQuery({

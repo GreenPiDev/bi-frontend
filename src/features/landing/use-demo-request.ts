@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { createContactSubmission, type ContactSubmissionInput } from '../../lib/api';
 import type { DemoRequestFormValues } from './schemas';
 
 const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
@@ -30,17 +31,42 @@ export async function submitToWeb3Forms(fields: Record<string, string>): Promise
   }
 }
 
+/** Sends the form to both channels: the e-mail (web3forms) and our own backend, so it
+ * also shows up in the super admin "Iletisim Talepleri" page. The visitor sees success
+ * if at least one channel accepted it - a single failing channel is not their problem. */
+export async function submitContactForm(
+  submission: ContactSubmissionInput,
+  emailFields: { subject: string; from_name: string },
+): Promise<void> {
+  const results = await Promise.allSettled([
+    createContactSubmission(submission),
+    submitToWeb3Forms({
+      ...emailFields,
+      name: submission.name,
+      ...(submission.company !== undefined ? { company: submission.company || '—' } : {}),
+      email: submission.email,
+      phone: submission.phone || '—',
+      message: submission.message || '—',
+    }),
+  ]);
+  if (results.every((result) => result.status === 'rejected')) {
+    throw new Error(SUBMIT_ERROR);
+  }
+}
+
 export function useDemoRequestMutation() {
   return useMutation({
     mutationFn: (values: DemoRequestFormValues) =>
-      submitToWeb3Forms({
-        subject: `PiLens demo talebi - ${values.company}`,
-        from_name: 'PiLens Tanıtım Sayfası',
-        name: values.name,
-        company: values.company || '—',
-        email: values.email,
-        phone: values.phone || '—',
-        message: values.message || '—',
-      }),
+      submitContactForm(
+        {
+          source: 'LANDING_DEMO_REQUEST',
+          name: values.name,
+          company: values.company ?? '',
+          email: values.email,
+          phone: values.phone,
+          message: values.message,
+        },
+        { subject: `PiLens demo talebi - ${values.company}`, from_name: 'PiLens Tanıtım Sayfası' },
+      ),
   });
 }

@@ -180,6 +180,8 @@ export const tr = {
       'İlk kurulum sihirbazı: dosyanızı yükleyin, kolonları onaylayın ve ilk panonuzu oluşturun (veya hazır demo veriyle başlayın).',
     platformAdmin:
       'Süper admin ekranı: kiracıları, modüllerini ve yöneticilerini buradan yönetirsiniz.',
+    platformAdminContactSubmissions:
+      'Tanıtım sayfasındaki "Demo İste" formundan ve süresi dolan demo hesaplarının "Beni arayın" talebinden gelen gönderimler. Bu talepler e-posta olarak da iletilir.',
     platformAdminDemoUsers:
       'Tanıtım sayfasından deneme hesabı açan ziyaretçilerin iletişim bilgileri ve deneme süresi durumları.',
     support:
@@ -272,6 +274,7 @@ export const tr = {
       platformAdmin: 'Kiracı Yönetimi',
       platformAdminPageModules: 'Sayfa-Modül Eşlemesi',
       platformAdminDemoUsers: 'Demo Kullanıcıları',
+      platformAdminContactSubmissions: 'İletişim Talepleri',
       support: 'Teknik Destek',
       platformAdminSupport: 'Destek Talepleri',
     },
@@ -1915,6 +1918,39 @@ export const tr = {
     empty: 'Henüz kayıtlı kiracı yok.',
     forbidden: 'Bu sayfayı görüntüleme yetkiniz yok.',
     updateError: 'Modül güncellenemedi.',
+    contactSubmissions: {
+      title: 'İletişim Talepleri',
+      subtitle:
+        'İletişim formlarından gelen talepler, en yenisi en üstte. Bu listeyi sadece süper ' +
+        'admin görür.',
+      loading: 'İletişim talepleri yükleniyor...',
+      empty: 'Henüz iletişim talebi gelmedi.',
+      error: 'İletişim talepleri yüklenemedi.',
+      columns: {
+        createdAt: 'Tarih',
+        source: 'Kaynak',
+        name: 'Ad Soyad',
+        company: 'Firma',
+        email: 'E-posta',
+        phone: 'Telefon',
+        message: 'Mesaj',
+        status: 'Durum',
+        actions: 'İşlemler',
+      },
+      status: {
+        waiting: 'Bekliyor',
+        handled: (date: string) => `İşlendi (${date})`,
+      },
+      markHandled: 'İşlendi olarak işaretle',
+      markWaiting: 'Bekliyor olarak geri al',
+      handledSuccess: 'Talep işlendi olarak işaretlendi.',
+      waitingSuccess: 'Talep tekrar bekliyor durumuna alındı.',
+      updateError: 'Talebin durumu güncellenemedi.',
+      source: {
+        LANDING_DEMO_REQUEST: 'Demo talebi',
+        DEMO_EXTENSION_REQUEST: 'Demo uzatma talebi',
+      },
+    },
     demoUsers: {
       title: 'Demo Kullanıcıları',
       subtitle:

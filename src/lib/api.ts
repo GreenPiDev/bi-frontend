@@ -352,6 +352,50 @@ export function deactivateDemoUser(id: string): Promise<DemoUserSummary> {
   return request(`/platform-admin/demo-users/${id}/deactivate`, { method: 'POST' });
 }
 
+export type ContactSubmissionSource = 'LANDING_DEMO_REQUEST' | 'DEMO_EXTENSION_REQUEST';
+
+/** Kimliksiz iletisim formu gonderimi (POST /contact-submissions). */
+export interface ContactSubmissionInput {
+  source: ContactSubmissionSource;
+  name: string;
+  company?: string;
+  email: string;
+  phone?: string;
+  message?: string;
+}
+
+export function createContactSubmission(input: ContactSubmissionInput): Promise<{ id: string }> {
+  return request('/contact-submissions', { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Super admin "Iletisim Talepleri" sayfasinin satiri. */
+export interface ContactSubmissionSummary {
+  id: string;
+  source: ContactSubmissionSource;
+  name: string;
+  company: string | null;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  /** null = bekliyor, dolu = super admin islendi olarak isaretledi. */
+  handledAt: string | null;
+  createdAt: string;
+}
+
+export function getPlatformContactSubmissions(): Promise<ContactSubmissionSummary[]> {
+  return request('/platform-admin/contact-submissions');
+}
+
+export function setContactSubmissionHandled(
+  id: string,
+  handled: boolean,
+): Promise<ContactSubmissionSummary> {
+  return request(`/platform-admin/contact-submissions/${id}/handled`, {
+    method: 'PATCH',
+    body: JSON.stringify({ handled }),
+  });
+}
+
 export function getPlatformTenants(q?: string): Promise<TenantSummary[]> {
   const query = q ? `?${new URLSearchParams({ q }).toString()}` : '';
   return request(`/platform-admin/tenants${query}`);

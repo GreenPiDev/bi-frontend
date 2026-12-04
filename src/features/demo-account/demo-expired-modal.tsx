@@ -8,7 +8,7 @@ import { TextField } from '../../components/ui/text-field';
 import { TextareaField } from '../../components/ui/textarea-field';
 import { tr } from '../../i18n/tr';
 import type { AuthenticatedUser } from '../../lib/api';
-import { submitToWeb3Forms } from '../landing/use-demo-request';
+import { submitContactForm } from '../landing/use-demo-request';
 
 const copy = tr.demoTrial.expired;
 
@@ -65,14 +65,19 @@ export function DemoExpiredModal({ user, onLogout }: DemoExpiredModalProps) {
 function CallbackRequestForm({ user }: { user: AuthenticatedUser }) {
   const mutation = useMutation({
     mutationFn: (values: CallbackRequestValues) =>
-      submitToWeb3Forms({
-        subject: `PiLens demo uzatma talebi - ${user.name}`,
-        from_name: 'PiLens Demo Hesabı',
-        name: user.name,
-        email: user.email,
-        phone: values.phone,
-        message: values.note || '—',
-      }),
+      submitContactForm(
+        {
+          source: 'DEMO_EXTENSION_REQUEST',
+          name: user.name,
+          email: user.email,
+          phone: values.phone,
+          message: values.note,
+        },
+        {
+          subject: `PiLens demo uzatma talebi - ${user.name}`,
+          from_name: 'PiLens Demo Hesabı',
+        },
+      ),
   });
   const {
     register: registerField,

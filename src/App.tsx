@@ -46,6 +46,7 @@ import { PermissionRoute } from './app/permission-route';
 import { PlatformAdminPage } from './app/platform-admin-page';
 import { MessageDetailPage } from './app/message-detail-page';
 import { MessagesListPage } from './app/messages-list-page';
+import { PlatformAdminContactSubmissionsPage } from './app/platform-admin-contact-submissions-page';
 import { PlatformAdminDemoUsersPage } from './app/platform-admin-demo-users-page';
 import { PlatformAdminSupportPage } from './app/platform-admin-support-page';
 import { SupportPage } from './app/support-page';
@@ -190,6 +191,14 @@ function App() {
           element={
             <PlatformAdminRoute>
               <PlatformAdminDemoUsersPage />
+            </PlatformAdminRoute>
+          }
+        />
+        <Route
+          path="/platform-admin/iletisim-talepleri"
+          element={
+            <PlatformAdminRoute>
+              <PlatformAdminContactSubmissionsPage />
             </PlatformAdminRoute>
           }
         />

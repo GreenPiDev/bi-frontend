@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   Layers,
   UserRoundPlus,
+  Inbox,
   LifeBuoy,
   Headset,
   LogOut,
@@ -329,6 +330,11 @@ export function AppShell({
             label: tr.shell.nav.platformAdminDemoUsers,
             icon: UserRoundPlus,
             path: '/platform-admin/demo-kullanicilari',
+          },
+          {
+            label: tr.shell.nav.platformAdminContactSubmissions,
+            icon: Inbox,
+            path: '/platform-admin/iletisim-talepleri',
           },
           {
             label: tr.shell.nav.platformAdminSupport,
