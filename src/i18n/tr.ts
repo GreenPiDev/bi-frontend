@@ -3947,6 +3947,9 @@ export const tr = {
         opportunityValueHint: 'Opsiyonel, sayısal değer.',
         submit: 'Teklifi Oluştur',
         submitting: 'Oluşturuluyor...',
+        saveDraft: 'Taslak Olarak Kaydet',
+        savingDraft: 'Kaydediliyor...',
+        draftSaved: 'Teklif taslak olarak kaydedildi.',
         cancel: 'Vazgeç',
         createSuccess: 'Teklif oluşturuldu.',
         summaryTitle: 'Ürün Listesi',
@@ -4041,6 +4044,21 @@ export const tr = {
         revisionNotePlaceholder: 'Bu revizyonda neyin, neden değiştiğini yazın',
         revisionNoteHint: 'Zorunlu. Sadece kayıt için tutulur, PDF çıktısında görünmez.',
         revisionNoteRequired: 'Revizyon notu zorunludur.',
+      },
+      unsavedGuard: {
+        createTitle: 'Teklif henüz kaydedilmedi',
+        createMessage:
+          'Bu teklifi kaydetmeden sayfadan ayrılıyorsunuz. Taslak olarak kaydetmek ister misiniz?',
+        createSave: 'Taslak Olarak Kaydet',
+        editTitle: 'Kaydedilmemiş değişiklikler var',
+        editMessage:
+          'Teklifte yaptığınız değişiklikler henüz kaydedilmedi. Değişiklikleri kaydetmek ister misiniz?',
+        editSave: 'Değişiklikleri Kaydet',
+        discard: 'Kaydetmeden Çık',
+        stay: 'Sayfada Kal',
+        saveInvalid: 'Kaydedilemedi: lütfen formdaki eksik veya hatalı alanları tamamlayın.',
+        draftInvalid:
+          'Taslak kaydedilemedi: en az firma seçilmeli, eklenmiş ürün satırları da eksiksiz olmalı.',
       },
     },
     quoteReports: {

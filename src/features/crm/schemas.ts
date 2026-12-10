@@ -537,8 +537,10 @@ function refineOpportunity(
   }
 }
 
-export const quoteFormSchema = quoteFormBaseSchema.superRefine((values, ctx) => {
-  refineOpportunity(values, ctx);
+function refineQuoteItems(
+  values: { items: z.infer<typeof quoteFormBaseSchema>['items'] },
+  ctx: z.RefinementCtx,
+) {
   // Hizli urun ekleme: productId bos ama en az 2 karakterlik serbest metin bir ad
   // yazilmissa satir gecerli sayilir (submit'te resolveQuickAddedProducts urunu
   // olusturur) - ama o durumda fiyat da girilmis olmali (yeni urun icin zorunlu,
@@ -562,7 +564,25 @@ export const quoteFormSchema = quoteFormBaseSchema.superRefine((values, ctx) => 
       });
     }
   });
+}
+
+export const quoteFormSchema = quoteFormBaseSchema.superRefine((values, ctx) => {
+  refineOpportunity(values, ctx);
+  refineQuoteItems(values, ctx);
 });
+
+/** "Taslak Olarak Kaydet" (eksik taslak, bkz. backend CreateQuoteSchema.isDraft):
+ * sadece firma (ve otomatik dolan gonderen/tarih/para birimi) zorunlu - urun listesi ve
+ * en az bir urun satiri sarti yok. Girilmis satirlar yine de gecerli olmali. */
+export const quoteDraftFormSchema = quoteFormBaseSchema
+  .extend({
+    productListId: z.string().optional(),
+    items: z.array(quoteFormBaseSchema.shape.items.element),
+  })
+  .superRefine((values, ctx) => {
+    refineOpportunity(values, ctx);
+    refineQuoteItems(values, ctx);
+  });
 
 export type QuoteFormValues = z.infer<typeof quoteFormSchema>;
 
@@ -583,6 +603,16 @@ export const spreadsheetQuoteFormSchema = quoteFormBaseSchema
       .min(1, 'Teklif tutarı gerekli.')
       .refine(isValidDecimalInput, INVALID_DECIMAL_MESSAGE)
       .transform(normalizeDecimalString),
+    spreadsheetVatAmount: optionalDecimalSchema,
+  })
+  .superRefine(refineOpportunity);
+
+/** "Teklife dök" modunun taslak hali: sistem ici tutar da zorunlu degil. */
+export const spreadsheetQuoteDraftFormSchema = quoteFormBaseSchema
+  .extend({
+    productListId: z.string().optional(),
+    items: z.array(quoteFormBaseSchema.shape.items.element),
+    spreadsheetSubtotal: optionalDecimalSchema,
     spreadsheetVatAmount: optionalDecimalSchema,
   })
   .superRefine(refineOpportunity);

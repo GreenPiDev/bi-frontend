@@ -18,7 +18,7 @@ import { useToast } from '../components/ui/toast-context';
 import { hasPermission } from '../features/auth/permissions';
 import { useMeQuery } from '../features/auth/use-auth';
 import { SpreadsheetSheetEditor } from '../features/spreadsheets/spreadsheet-sheet-editor';
-import { useUnsavedChangesGuard } from '../features/spreadsheets/use-unsaved-changes-guard';
+import { useUnsavedChangesGuard } from '../lib/use-unsaved-changes-guard';
 import {
   useAddSpreadsheetSheetMutation,
   useRenameSpreadsheetMutation,

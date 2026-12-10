@@ -3510,6 +3510,8 @@ export interface CreateQuoteInput {
   contactId?: string;
   /** spreadsheetInput verilirse bos gonderilir. */
   items: QuoteItemInput[];
+  /** Eksik taslak ("Taslak Olarak Kaydet") - en az bir satir sarti aranmaz. */
+  isDraft?: boolean;
   spreadsheetInput?: QuoteSpreadsheetInput;
   opportunity?: { name: string; stage?: OpportunityStage; estimatedValue?: number };
   quoteDate: string;

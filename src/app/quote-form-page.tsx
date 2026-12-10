@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, type Resolver } from 'react-hook-form';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppShell } from './app-shell';
@@ -52,6 +52,9 @@ import {
   useUpdateQuoteMutation,
 } from '../features/crm/use-quotes';
 import { useTenantSettingsQuery } from '../features/crm/use-tenant-settings';
+import { UnsavedQuoteChangesModal } from '../features/crm/unsaved-quote-changes-modal';
+import { useSnapshotDirty } from '../lib/use-snapshot-dirty';
+import { useUnsavedChangesGuard } from '../lib/use-unsaved-changes-guard';
 import { useUnitOptionsQuery } from '../features/crm/use-unit-options';
 import {
   DEFAULT_QUOTE_DELIVERY_TERMS_KEY,
@@ -62,7 +65,9 @@ import {
   DEFAULT_QUOTE_VAT_PCT_KEY,
 } from '../features/crm/tenant-settings.constants';
 import {
+  quoteDraftFormSchema,
   quoteFormSchema,
+  spreadsheetQuoteDraftFormSchema,
   spreadsheetQuoteFormSchema,
   type QuoteFormValues,
 } from '../features/crm/schemas';
@@ -96,12 +101,23 @@ const itemsResolver = zodResolver(quoteFormSchema);
 const spreadsheetResolver = zodResolver(
   spreadsheetQuoteFormSchema,
 ) as unknown as typeof itemsResolver;
+const itemsDraftResolver = zodResolver(quoteDraftFormSchema) as unknown as typeof itemsResolver;
+const spreadsheetDraftResolver = zodResolver(
+  spreadsheetQuoteDraftFormSchema,
+) as unknown as typeof itemsResolver;
 /** "Teklife dök" modunda (spreadsheetMode) urun listesi/satiri dogrulanmaz, bunun yerine
- * sistem ici teklif tutari zorunludur - bkz. spreadsheetQuoteFormSchema. */
-const quoteFormResolver: Resolver<QuoteFormValues> = (values, context, options) =>
-  values.spreadsheetMode
-    ? spreadsheetResolver(values, context, options)
-    : itemsResolver(values, context, options);
+ * sistem ici teklif tutari zorunludur - bkz. spreadsheetQuoteFormSchema. "Taslak Olarak
+ * Kaydet" sirasinda (isDraftSave) gevsek taslak semalari kullanilir - sadece firma
+ * zorunlu, urun listesi/satir/tutar sarti yok (bkz. quoteDraftFormSchema). */
+function makeQuoteFormResolver(isDraftSave: () => boolean): Resolver<QuoteFormValues> {
+  return (values, context, options) => {
+    const draft = isDraftSave();
+    if (values.spreadsheetMode) {
+      return (draft ? spreadsheetDraftResolver : spreadsheetResolver)(values, context, options);
+    }
+    return (draft ? itemsDraftResolver : itemsResolver)(values, context, options);
+  };
+}
 
 const STAGE_OPTIONS: { value: OpportunityStage; label: string }[] = (
   ['NEW', 'QUALIFIED', 'PROPOSAL', 'WON', 'LOST'] as const
@@ -157,6 +173,13 @@ export function QuoteFormPage() {
   // kadar kaynaktan uretilen kopya gecerlidir.
   const [editedSheet, setEditedSheet] = useState<QuoteSpreadsheet | null>(null);
   const quoteSheet = editedSheet ?? sheetSource.snapshot;
+  // Kullanicinin e-tabloda yaptigi her duzenlemede artar - kaydedilmemis degisiklik
+  // takibi (useSnapshotDirty) buyuk tabloyu her render'da serilestirmek yerine bunu kullanir.
+  const [sheetEditVersion, setSheetEditVersion] = useState(0);
+  function handleSheetEdited(sheet: QuoteSpreadsheet) {
+    setEditedSheet(sheet);
+    setSheetEditVersion((version) => version + 1);
+  }
   // Musteri Excel sablonu (V92): tablo sablonun kalem sutunlariyla uretildiyse sablon id'si.
   const [excelTemplateId, setExcelTemplateId] = useState<string | null>(null);
   const toast = useToast();
@@ -206,6 +229,9 @@ export function QuoteFormPage() {
   // state, items alanindaki her satirin `groupId` degeri uzerinden eslenir; submit'te
   // bu id'ler uzerinden guncel grup adi `groupName` olarak backend'e gonderilir.
   const [productGroups, setProductGroups] = useState<QuoteProductGroup[]>([]);
+  // "Taslak Olarak Kaydet" sirasinda true - resolver gevsek taslak semasina gecer.
+  const draftSaveRef = useRef(false);
+  const [quoteFormResolver] = useState(() => makeQuoteFormResolver(() => draftSaveRef.current));
 
   const {
     register,
@@ -395,6 +421,27 @@ export function QuoteFormPage() {
     dirtyFields.deliveryTerms,
     dirtyFields.generalTerms,
   ]);
+
+  // Kaydedilmemis degisiklik takibi: yeni teklifte kaydetmeden ayrilirken "taslak olarak
+  // kaydet", duzenlemede "degisiklikleri kaydet" modali (bkz. UnsavedQuoteChangesModal).
+  // Sayfa yenileme/kapatmada tarayici ozel modal gostermeye izin vermez - orada
+  // tarayicinin kendi "sayfadan ayrilmak istiyor musunuz" uyarisi cikar.
+  const allFormValues = watch();
+  const unsavedSnapshot = JSON.stringify({
+    values: allFormValues,
+    productGroups,
+    exchangeRates,
+    revisionNote,
+    excelTemplateId,
+    pickedSpreadsheetId,
+    sheetEditVersion,
+  });
+  const defaultsSettled = isEdit
+    ? initializedForQuoteId === id && !ibanOptionsQuery.isPending
+    : !tenantSettingsQuery.isPending && !meQuery.isPending && !ibanOptionGroupsQuery.isPending;
+  const unsaved = useSnapshotDirty(unsavedSnapshot, defaultsSettled);
+  const [isSavingBeforeLeave, setIsSavingBeforeLeave] = useState(false);
+  const leaveGuard = useUnsavedChangesGuard(unsaved.isDirty && !isSavingBeforeLeave);
 
   // "Ürünleri Gruplayarak Ekle" grup yonetimi (bkz. productGroups state'i doc comment'i).
   function handleAddGroup() {
@@ -723,7 +770,59 @@ export function QuoteFormPage() {
     };
   }
 
-  const onSubmit = handleSubmit(async (values) => {
+  // afterSavePath: kayit basarili olunca gidilecek yer (kaydedilmemis degisiklik
+  // modalindan "Kaydet" ile gelindiyse kullanicinin gitmek istedigi sayfa). Verilmezse
+  // teklif detayina gidilir.
+  // asDraft: "Taslak Olarak Kaydet" - eksik taslak (sadece firma zorunlu). Yeni teklifte
+  // ve DRAFT durumundaki teklifin duzenlenmesinde kullanilabilir; backend kalemsiz
+  // teklifin DRAFT'tan cikmasini ve PDF'ini engeller.
+  const canSaveDraft = !isEdit || quoteQuery.data?.status === 'DRAFT';
+  const buildSubmitHandler = (afterSavePath: string | undefined, asDraft: boolean) =>
+    handleSubmit(
+      async (values) => {
+        draftSaveRef.current = false;
+        try {
+          await submitValues(values, afterSavePath, asDraft);
+        } finally {
+          setIsSavingBeforeLeave(false);
+        }
+      },
+      () => {
+        draftSaveRef.current = false;
+        if (afterSavePath || asDraft) {
+          setIsSavingBeforeLeave(false);
+          toast.error(
+            asDraft
+              ? tr.crm.quotes.unsavedGuard.draftInvalid
+              : tr.crm.quotes.unsavedGuard.saveInvalid,
+          );
+        }
+      },
+    );
+  const onSubmit = buildSubmitHandler(undefined, false);
+
+  function runSave(afterSavePath: string | undefined, asDraft: boolean) {
+    if (asDraft) {
+      draftSaveRef.current = true;
+      // Hic doldurulmamis satirlar (sadece "Satır Ekle"ye basilmis) taslakta atilir.
+      removeEmptyItemRows();
+    }
+    void buildSubmitHandler(afterSavePath, asDraft)();
+  }
+
+  function handleSaveBeforeLeave() {
+    const path = leaveGuard.pendingPath;
+    leaveGuard.cancelNavigation();
+    if (!path) return;
+    setIsSavingBeforeLeave(true);
+    runSave(path, canSaveDraft);
+  }
+
+  async function submitValues(
+    values: QuoteFormValues,
+    afterSavePath: string | undefined,
+    asDraft: boolean,
+  ) {
     const sheetLimitError = quoteSheet ? quoteSheetLimitError(quoteSheet) : null;
     if (values.spreadsheetMode && (!quoteSheet || sheetLimitError)) {
       toast.error(sheetLimitError ?? tr.quoteSpreadsheet.loadError);
@@ -811,20 +910,19 @@ export function QuoteFormPage() {
               }
             : undefined,
       };
-      updateMutation.mutate(updateInput, {
-        onSuccess: (updated) => {
-          toast.success(tr.crm.quotes.edit.updateSuccess);
-          navigate(`/teklifler/${updated.id}`);
-        },
-        onError: (error) => {
-          toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError);
-        },
-      });
+      try {
+        const updated = await updateMutation.mutateAsync(updateInput);
+        toast.success(tr.crm.quotes.edit.updateSuccess);
+        navigate(afterSavePath ?? `/teklifler/${updated.id}`);
+      } catch (error) {
+        toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError);
+      }
       return;
     }
 
     const input: CreateQuoteInput = {
       accountId: values.accountId,
+      ...(asDraft ? { isDraft: true } : {}),
       contactId: values.contactId || undefined,
       senderId: values.senderId,
       spreadsheetInput,
@@ -877,16 +975,14 @@ export function QuoteFormPage() {
           : undefined,
     };
 
-    createMutation.mutate(input, {
-      onSuccess: (quote) => {
-        toast.success(tr.crm.quotes.form.createSuccess);
-        navigate(`/teklifler/${quote.id}`);
-      },
-      onError: (error) => {
-        toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError);
-      },
-    });
-  });
+    try {
+      const quote = await createMutation.mutateAsync(input);
+      toast.success(asDraft ? tr.crm.quotes.form.draftSaved : tr.crm.quotes.form.createSuccess);
+      navigate(afterSavePath ?? `/teklifler/${quote.id}`);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError);
+    }
+  }
 
   const apiErrorMessage = mutation.error instanceof ApiError ? mutation.error.message : undefined;
 
@@ -931,7 +1027,11 @@ export function QuoteFormPage() {
         label={isEdit ? tr.crm.quotes.edit.back : tr.crm.quotes.title}
       />
 
-      <div className="mt-6">
+      <div
+        className="mt-6"
+        onPointerDownCapture={unsaved.markTouched}
+        onKeyDownCapture={unsaved.markTouched}
+      >
         <h1 className="text-lg font-bold text-app-text">
           {quote ? (
             <>
@@ -1061,10 +1161,11 @@ export function QuoteFormPage() {
                   : undefined
               }
               value={quoteSheet}
-              onChange={setEditedSheet}
+              onChange={handleSheetEdited}
               onSheetChange={(sheetId) => {
                 sheetSource.selectSheet(sheetId);
                 setEditedSheet(null);
+                setSheetEditVersion((version) => version + 1);
               }}
               onRemove={
                 isEdit
@@ -1298,7 +1399,18 @@ export function QuoteFormPage() {
             />
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className={canSaveDraft ? 'grid grid-cols-3 gap-4' : 'grid grid-cols-2 gap-4'}>
+            {canSaveDraft && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={isSubmitting || mutation.isPending}
+                onClick={() => runSave(undefined, true)}
+              >
+                {tr.crm.quotes.form.saveDraft}
+              </Button>
+            )}
             <Button type="submit" className="w-full" disabled={isSubmitting || mutation.isPending}>
               {isSubmitting || mutation.isPending
                 ? isEdit
@@ -1312,7 +1424,9 @@ export function QuoteFormPage() {
               type="button"
               variant="danger"
               className="w-full border border-white"
-              onClick={() => navigate(quote ? `/teklifler/${quote.id}` : '/teklifler')}
+              onClick={() =>
+                leaveGuard.requestNavigation(quote ? `/teklifler/${quote.id}` : '/teklifler')
+              }
             >
               {isEdit ? tr.crm.quotes.edit.cancel : tr.crm.quotes.form.cancel}
             </Button>
@@ -1395,6 +1509,15 @@ export function QuoteFormPage() {
           accountName={selectedAccountQuery.data?.name ?? ''}
           onClose={() => setIsNewContactModalOpen(false)}
           onCreated={handleContactCreated}
+        />
+      )}
+      {leaveGuard.pendingPath && (
+        <UnsavedQuoteChangesModal
+          isEdit={isEdit}
+          isSaving={isSavingBeforeLeave}
+          onSave={handleSaveBeforeLeave}
+          onDiscard={leaveGuard.confirmNavigation}
+          onStay={leaveGuard.cancelNavigation}
         />
       )}
     </AppShell>
