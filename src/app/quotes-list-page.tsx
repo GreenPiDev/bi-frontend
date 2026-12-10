@@ -340,7 +340,17 @@ export function QuotesListContent() {
       key: 'quoteDate',
       header: tr.crm.quotes.quoteDateColumn,
       className: 'text-app-muted',
-      render: (q) => new Date(q.quoteDate).toLocaleDateString('tr-TR'),
+      // quoteDate sadece gun tasir (formda saat secilmez, gece yarisi UTC kaydedilir) -
+      // saat bu yuzden teklifin olusturulma anindan (createdAt) gosterilir.
+      render: (q) => (
+        <span className="whitespace-nowrap">
+          {new Date(q.quoteDate).toLocaleDateString('tr-TR')}{' '}
+          {new Date(q.createdAt).toLocaleTimeString('tr-TR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </span>
+      ),
     },
     {
       key: 'status',
