@@ -27,6 +27,7 @@ import { useIbanOptionsQuery } from '../features/crm/use-iban-options';
 import { NewAccountModal } from '../features/crm/new-account-modal';
 import { AddProductListModal } from '../features/crm/add-product-list-modal';
 import { NewProductModal } from '../features/crm/new-product-modal';
+import { DEFAULT_GROUP_VAT_PCT, deriveNetPrice, type GroupPriceValues } from '../lib/group-price';
 import { QuoteItemLinesCard, type QuoteProductGroup } from '../features/crm/quote-item-lines-card';
 import { QuoteItemsExcelImport } from '../features/crm/quote-items-excel-import';
 import { QuoteNewContactModal } from '../features/crm/quote-new-contact-modal';
@@ -267,10 +268,16 @@ export function QuoteFormPage() {
       const groupId = generateClientId();
       groupNameToId.set(name, groupId);
       const savedPrice = quote.groupPrices?.[name];
+      const savedVatRate = quote.groupVatRates?.[name];
+      const price = savedPrice !== undefined ? String(savedPrice).replace('.', ',') : '';
+      const vatPct =
+        savedVatRate !== undefined ? String(savedVatRate).replace('.', ',') : DEFAULT_GROUP_VAT_PCT;
       reconstructedGroups.push({
         id: groupId,
         name,
-        price: savedPrice !== undefined ? String(savedPrice) : '',
+        price,
+        vatPct,
+        netPrice: deriveNetPrice(price, vatPct),
       });
     }
     setProductGroups(reconstructedGroups);
@@ -419,9 +426,9 @@ export function QuoteFormPage() {
       setValue(`items.${index}.groupId`, groupId, { shouldDirty: true });
     }
   }
-  function handleGroupPriceChange(groupId: string, price: string) {
+  function handleGroupPriceChange(groupId: string, patch: GroupPriceValues) {
     setProductGroups((prev) =>
-      prev.map((group) => (group.id === groupId ? { ...group, price } : group)),
+      prev.map((group) => (group.id === groupId ? { ...group, ...patch } : group)),
     );
   }
   function handleGroupPricingEnabledChange(enabled: boolean) {
@@ -700,13 +707,20 @@ export function QuoteFormPage() {
   function buildGroupPricingPayload(values: QuoteFormValues) {
     const enabled = Boolean(values.groupItemsByProduct && values.groupPricingEnabled);
     const prices: Record<string, number> = {};
+    const vatRates: Record<string, number> = {};
     if (enabled) {
       for (const group of productGroups) {
         const name = group.name.trim();
-        if (name) prices[name] = parseDecimalInput(group.price) || 0;
+        if (!name) continue;
+        prices[name] = parseDecimalInput(group.price) || 0;
+        vatRates[name] = parseDecimalInput(group.vatPct ?? DEFAULT_GROUP_VAT_PCT) || 0;
       }
     }
-    return { groupPricingEnabled: enabled, groupPrices: enabled ? prices : null };
+    return {
+      groupPricingEnabled: enabled,
+      groupPrices: enabled ? prices : null,
+      groupVatRates: enabled ? vatRates : null,
+    };
   }
 
   const onSubmit = handleSubmit(async (values) => {

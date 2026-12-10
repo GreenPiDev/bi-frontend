@@ -11,6 +11,7 @@ import { Table, type TableColumn } from '../../components/ui/table';
 import { TextField } from '../../components/ui/text-field';
 import { convertCurrencyAmount, getProduct } from '../../lib/api';
 import { parseDecimalInput } from '../../lib/decimal-input';
+import type { GroupPriceValues } from '../../lib/group-price';
 import {
   computeLineTotal,
   formatCurrencyAmount,
@@ -18,6 +19,7 @@ import {
 } from '../../lib/quote-totals';
 import { tr } from '../../i18n/tr';
 import { BrandSelect } from './brand-select';
+import { GroupPriceFields } from './group-price-fields';
 import { useUnitOptionsQuery } from './use-unit-options';
 import { ProductAutocomplete } from './product-autocomplete';
 import { QUOTE_CURRENCY_OPTIONS } from './quote-meta-fields';
@@ -54,12 +56,9 @@ export interface QuoteLineItemValues {
 /** "Ürünleri Gruplayarak Ekle" modunda tanımlanan bir grup - sadece bu formun UI
  * state'inde yaşar, backend'e grup kendisi değil, her satırın çözümlenmiş grup
  * adı (`groupName`) gönderilir (bkz. quote-form-page.tsx onSubmit). */
-export interface QuoteProductGroup {
+export interface QuoteProductGroup extends GroupPriceValues {
   id: string;
   name: string;
-  /** "Gruba fiyat ataması yap" açıkken kullanıcının girdiği KDV dahil grup fiyatı
-   * (form girdisi olduğu için string). */
-  price?: string;
 }
 
 export interface QuoteItemRowError {
@@ -141,7 +140,7 @@ export interface QuoteItemLinesCardProps {
   /** "Gruba fiyat ataması yap" checkbox'ı - sadece groupItemsByProduct açıkken görünür. */
   groupPricingEnabled?: boolean;
   onGroupPricingEnabledChange?: (value: boolean) => void;
-  onGroupPriceChange?: (groupId: string, price: string) => void;
+  onGroupPriceChange?: (groupId: string, patch: GroupPriceValues) => void;
   /** Grup fiyatlari bu para biriminde girilir (teklif para birimi). */
   quoteCurrency?: string;
 
@@ -789,11 +788,9 @@ export function QuoteItemLinesCard({
                   </div>
 
                   {groupPricingEnabled && (
-                    <DecimalField
-                      label={tr.crm.quotes.form.groupPriceLabel}
-                      hint={tr.crm.quotes.form.groupPriceHint}
-                      value={group.price}
-                      onValueChange={(value) => onGroupPriceChange?.(group.id, value)}
+                    <GroupPriceFields
+                      values={group}
+                      onChange={(patch) => onGroupPriceChange?.(group.id, patch)}
                     />
                   )}
 

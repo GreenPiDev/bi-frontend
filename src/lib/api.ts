@@ -3435,6 +3435,8 @@ export interface Quote {
    * gelir (KDV dahil, quoteCurrency cinsinden), kalem toplamından değil. */
   groupPricingEnabled?: boolean;
   groupPrices?: Record<string, number> | null;
+  /** { [groupName]: KDV oranı (%) } - bkz. Quote.groupVatRates. */
+  groupVatRates?: Record<string, number> | null;
   /** Ad-hoc /teklifler Excel ice aktarma - Product.attributes ile ayni "bilinen alana
    * eslenmeyen ama kaybedilmek istenmeyen kolon" catch-all deseni. quote-imports
    * disinda hic yazilmaz. */
@@ -3537,6 +3539,8 @@ export interface CreateQuoteInput {
   /** "Gruba fiyat ataması yap" - bkz. Quote.groupPricingEnabled. */
   groupPricingEnabled?: boolean;
   groupPrices?: Record<string, number> | null;
+  /** { [groupName]: KDV oranı (%) } - bkz. Quote.groupVatRates. */
+  groupVatRates?: Record<string, number> | null;
 }
 
 export interface UpdateQuoteInput {
@@ -3575,6 +3579,8 @@ export interface UpdateQuoteInput {
   /** "Gruba fiyat ataması yap" - bkz. Quote.groupPricingEnabled. */
   groupPricingEnabled?: boolean;
   groupPrices?: Record<string, number> | null;
+  /** { [groupName]: KDV oranı (%) } - bkz. Quote.groupVatRates. */
+  groupVatRates?: Record<string, number> | null;
   /** status 'REJECTED' ise zorunlu - kullanicinin sectigi red sebebi (bkz.
    * crm_quote_rejection_reason_options). */
   rejectionReason?: string;

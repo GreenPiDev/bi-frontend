@@ -4001,9 +4001,11 @@ export const tr = {
           'Tabloda Enter veya ↑/↓ ile alt/üst satıra geçebilir, son satırda Enter ile yeni satır ekleyebilirsiniz.',
         groupItemsByProductCheckboxLabel: 'Ürünleri Gruplayarak Ekle',
         groupPricingCheckboxLabel: 'Gruba fiyat ataması yap',
+        groupNetPriceLabel: 'Grup Fiyatı (KDV Hariç)',
+        groupVatPctLabel: 'KDV Oranı (%)',
         groupPriceLabel: 'Grup Fiyatı (KDV Dahil)',
         groupPriceHint:
-          'Bu tutar, gruptaki ürünlerin miktar x fiyat toplamı yerine teklifte bu grubun fiyatı olarak kullanılır.',
+          'KDV hariç ya da KDV dahil fiyattan birini girmeniz yeterli, diğeri seçili KDV oranına göre otomatik hesaplanır. KDV dahil tutar, gruptaki ürünlerin miktar x fiyat toplamı yerine teklifte bu grubun fiyatı olarak kullanılır.',
         addGroupButton: 'Yeni Grup Ekle',
         noGroupsYet:
           "Henüz grup eklenmedi. 'Yeni Grup Ekle' butonuna basarak yeni ürün grubu ekleyin.",
