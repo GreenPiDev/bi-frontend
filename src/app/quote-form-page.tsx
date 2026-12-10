@@ -2,9 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, type Resolver } from 'react-hook-form';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { FilePenLine, Save } from 'lucide-react';
 import { AppShell } from './app-shell';
 import { BackLink } from '../components/ui/back-link';
 import { Button } from '../components/ui/button';
+import { CircleIconButton } from '../components/ui/circle-icon-button';
 import { FormError } from '../components/ui/form-error';
 import { Select } from '../components/ui/select';
 import { SettingsNavigateLink } from '../components/ui/settings-navigate-link';
@@ -151,6 +153,10 @@ function todayDateString(): string {
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+/** Sag ustteki ikonlu "Kaydet" butonu form disinda durdugu icin `form` attribute'u ile
+ * baglanir - alttaki submit butonuyla ayni onSubmit akisini tetikler. */
+const QUOTE_FORM_ID = 'quote-form';
 
 /** /teklifler/yeni ve /teklifler/duzenle/:id - proje konvansiyonu (bkz. account-form-page.tsx,
  * project-form-page.tsx, opportunity-form-page.tsx): olusturma/duzenleme icin TEK sayfa,
@@ -1032,17 +1038,36 @@ export function QuoteFormPage() {
         onPointerDownCapture={unsaved.markTouched}
         onKeyDownCapture={unsaved.markTouched}
       >
-        <h1 className="text-lg font-bold text-app-text">
-          {quote ? (
-            <>
-              {tr.crm.quotes.edit.title} — {quote.quoteNumber}
-            </>
-          ) : (
-            tr.crm.quotes.form.newTitle
-          )}
-        </h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-lg font-bold text-app-text">
+            {quote ? (
+              <>
+                {tr.crm.quotes.edit.title} — {quote.quoteNumber}
+              </>
+            ) : (
+              tr.crm.quotes.form.newTitle
+            )}
+          </h1>
+          <div className="flex items-center gap-2">
+            {canSaveDraft && (
+              <CircleIconButton
+                icon={FilePenLine}
+                tooltip={tr.crm.quotes.form.saveDraft}
+                disabled={isSubmitting || mutation.isPending}
+                onClick={() => runSave(undefined, true)}
+              />
+            )}
+            <CircleIconButton
+              icon={Save}
+              type="submit"
+              form={QUOTE_FORM_ID}
+              tooltip={isEdit ? tr.crm.quotes.edit.submit : tr.crm.quotes.form.submit}
+              disabled={isSubmitting || mutation.isPending}
+            />
+          </div>
+        </div>
 
-        <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-6">
+        <form id={QUOTE_FORM_ID} onSubmit={onSubmit} className="mt-6 flex flex-col gap-6">
           <FormError message={apiErrorMessage} />
 
           <QuoteMetaFields
@@ -1400,11 +1425,21 @@ export function QuoteFormPage() {
           )}
 
           <div className={canSaveDraft ? 'grid grid-cols-3 gap-4' : 'grid grid-cols-2 gap-4'}>
+            <Button
+              type="button"
+              variant="danger"
+              className="w-full border border-white"
+              onClick={() =>
+                leaveGuard.requestNavigation(quote ? `/teklifler/${quote.id}` : '/teklifler')
+              }
+            >
+              {isEdit ? tr.crm.quotes.edit.cancel : tr.crm.quotes.form.cancel}
+            </Button>
             {canSaveDraft && (
               <Button
                 type="button"
                 variant="secondary"
-                className="w-full"
+                className="w-full bg-white! hover:bg-app-brand/10!"
                 disabled={isSubmitting || mutation.isPending}
                 onClick={() => runSave(undefined, true)}
               >
@@ -1419,16 +1454,6 @@ export function QuoteFormPage() {
                 : isEdit
                   ? tr.crm.quotes.edit.submit
                   : tr.crm.quotes.form.submit}
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              className="w-full border border-white"
-              onClick={() =>
-                leaveGuard.requestNavigation(quote ? `/teklifler/${quote.id}` : '/teklifler')
-              }
-            >
-              {isEdit ? tr.crm.quotes.edit.cancel : tr.crm.quotes.form.cancel}
             </Button>
           </div>
         </form>

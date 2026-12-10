@@ -6,7 +6,8 @@ import { tr } from '../../i18n/tr';
 import { ContactAutocomplete } from './contact-autocomplete';
 import { IbanSelect } from './iban-select';
 import { PaymentMethodSelect } from './payment-method-select';
-import { QuoteTemplateSelect } from './quote-template-select';
+// PDF şablonu seçimi geçici olarak gizlendi - şimdilik herkes standart şablonu kullanıyor.
+// import { QuoteTemplateSelect } from './quote-template-select';
 
 /** Opportunity/Interaction formlarındaki CURRENCY_OPTIONS ile aynı desen - kur çevrimi
  * için teklifin desteklediği para birimleri de bu kayıt defterinden gelir. Satır bazlı
@@ -168,11 +169,13 @@ export function QuoteMetaFields({
           </p>
         )}
       </div>
+      {/* PDF şablonu seçimi geçici olarak gizlendi - şimdilik herkes standart şablonu kullanıyor.
       <QuoteTemplateSelect
         value={values.templateId}
         onChange={(value) => onChange('templateId', value)}
         error={errors?.templateId}
       />
+      */}
     </div>
   );
 }
