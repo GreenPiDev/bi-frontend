@@ -10,6 +10,9 @@
 
 import type { QuoteStatus } from './api';
 import { tr } from '../i18n/tr';
+import { DEFAULT_GROUP_VAT_PCT } from './group-price';
+
+const DEFAULT_GROUP_VAT_PCT_NUMBER = Number(DEFAULT_GROUP_VAT_PCT);
 
 export const QUOTE_STATUS_OPTIONS: { value: QuoteStatus; label: string }[] = (
   ['UNSPECIFIED', 'DRAFT', 'SENT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'REVIZE'] as const
@@ -146,6 +149,9 @@ export interface QuoteForTotals {
   groupItemsByProduct?: boolean;
   groupPricingEnabled?: boolean;
   groupPrices?: Record<string, number> | null;
+  /** { [groupName]: KDV oranı (%) } - grup fiyatını KDV hariç tutar + KDV olarak
+   * ayırmak için (bkz. Quote.groupVatRates). Eksikse DEFAULT_GROUP_VAT_PCT varsayılır. */
+  groupVatRates?: Record<string, number> | null;
   quoteCurrency?: string;
   items: {
     quantity: string;
@@ -185,23 +191,33 @@ export function getQuoteCurrencyTotals(quote: QuoteForTotals): QuoteCurrencyTota
     })),
   );
   if (!useGroupPrices) return totals;
-  // Elle fiyatlanan gruplar: KDV dahil tutar, teklif para biriminde. Alt toplam/KDV
-  // ayrimi bilinmez (gruplu teklifte zaten sadece genel toplam gosterilir).
+  // Elle fiyatlanan gruplar: girilen tutar KDV dahildir ve teklif para birimindedir.
+  // Ara toplam/KDV ayrımı grubun kayıtlı KDV oranıyla geri türetilir.
   const groupNames = new Set(
     quote.items.map((item) => item.groupName).filter((name): name is string => Boolean(name)),
   );
-  const groupSum = [...groupNames].reduce(
-    (sum, name) => sum + Number(quote.groupPrices?.[name] ?? 0),
-    0,
-  );
   if (groupNames.size === 0) return totals;
+  let groupGross = 0;
+  let groupNet = 0;
+  for (const name of groupNames) {
+    const gross = Number(quote.groupPrices?.[name] ?? 0);
+    const vatPct = Number(quote.groupVatRates?.[name] ?? DEFAULT_GROUP_VAT_PCT_NUMBER);
+    groupGross += gross;
+    groupNet += gross / (1 + (Number.isFinite(vatPct) ? vatPct : 0) / 100);
+  }
   const currency = quote.quoteCurrency || 'TRY';
   const existing = totals.find((t) => t.currency === currency);
   if (existing) {
-    existing.subtotal += groupSum;
-    existing.grandTotal += groupSum;
+    existing.subtotal += groupNet;
+    existing.grandTotal += groupGross;
+    existing.vatTotal = existing.grandTotal - existing.subtotal;
   } else {
-    totals.push({ currency, subtotal: groupSum, vatTotal: 0, grandTotal: groupSum });
+    totals.push({
+      currency,
+      subtotal: groupNet,
+      vatTotal: groupGross - groupNet,
+      grandTotal: groupGross,
+    });
     totals.sort((a, b) => compareCurrenciesForDisplay(a.currency, b.currency));
   }
   return totals;
@@ -389,4 +405,22 @@ export function quoteGrandTotalDisplay(quote: QuoteForGrandTotalDisplay): string
     return totals.map((t) => formatCurrencyAmount(t.grandTotal, t.currency)).join(' + ');
   }
   return formatCurrencyAmount(conversion.grandTotal, quote.quoteCurrency);
+}
+
+/** Teklifin ara toplam/KDV/genel toplamını teklif para birimine (quote.quoteCurrency)
+ * çevrilmiş TEK bir döküm olarak döner - gruplu teklifin özet toplam bölümü için.
+ * Eksik kur varsa `null` döner (caller tek satırlık quoteGrandTotalDisplay'e düşmeli). */
+export function quoteTotalsInQuoteCurrency(
+  quote: QuoteForGrandTotalDisplay,
+): { subtotal: number; vatTotal: number; grandTotal: number } | null {
+  const rates = quote.exchangeRates?.rates ?? {};
+  const result = { subtotal: 0, vatTotal: 0, grandTotal: 0 };
+  for (const total of getQuoteCurrencyTotals(quote)) {
+    const rate = total.currency === quote.quoteCurrency ? 1 : rates[total.currency];
+    if (rate === undefined) return null;
+    result.subtotal += total.subtotal * rate;
+    result.vatTotal += total.vatTotal * rate;
+    result.grandTotal += total.grandTotal * rate;
+  }
+  return result;
 }

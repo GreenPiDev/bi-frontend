@@ -76,6 +76,7 @@ import {
   getQuoteCurrencyTotals,
   groupQuoteItemTotals,
   quoteGrandTotalDisplay,
+  quoteTotalsInQuoteCurrency,
   formatUnitPrice,
 } from '../lib/quote-totals';
 import { usePageTitle } from '../lib/document-title';
@@ -446,12 +447,36 @@ export function QuoteContentBody({
   );
 
   /** Gruplu teklifte (bkz. Quote.groupItemsByProduct) kullanıcı talebiyle totalsSection'ın
-   * para birimi bazlı ayrı alt toplamları/kur dönüşüm notu YERİNE sadece tek bir satır:
-   * teklif para birimine çevrilmiş kümülatif "Genel Toplam" (quoteGrandTotalDisplay ile
-   * aynı mantık - meta grid'deki grandTotalLabel hücresiyle birebir aynı değer). */
+   * para birimi bazlı ayrı alt toplamları/kur dönüşüm notu YERİNE teklif para birimine
+   * çevrilmiş tek bir döküm: Ara Toplam (KDV hariç) + KDV + "Genel Toplam"
+   * (quoteGrandTotalDisplay ile aynı değer). Grup fiyatı KDV dahil girildiği için
+   * ara toplam/KDV grubun KDV oranıyla geri türetilir (bkz. getQuoteCurrencyTotals).
+   * Kur eksikse döküm gösterilmez, sadece genel toplam satırı kalır. */
+  const groupedTotalsBreakdown = quoteTotalsInQuoteCurrency(quote);
   const groupedTotalsSection = (
     <div className="mt-4 flex flex-col items-end gap-1 text-xs">
-      <div className="flex w-max justify-between gap-4 border-t border-app-border pt-1 text-sm font-bold whitespace-nowrap">
+      {groupedTotalsBreakdown && (
+        <div className="flex w-56 flex-col gap-1">
+          <div className="flex justify-between gap-4 whitespace-nowrap">
+            <span className="text-app-muted">{tr.crm.quotes.detail.subtotalLabel}</span>
+            <span className="text-app-text">
+              {formatCurrencyAmount(groupedTotalsBreakdown.subtotal, quote.quoteCurrency)}
+            </span>
+          </div>
+          <div className="flex justify-between gap-4 whitespace-nowrap">
+            <span className="text-app-muted">{tr.crm.quotes.detail.vatTotalLabel}</span>
+            <span className="text-app-text">
+              {formatCurrencyAmount(groupedTotalsBreakdown.vatTotal, quote.quoteCurrency)}
+            </span>
+          </div>
+        </div>
+      )}
+      <div
+        className={clsx(
+          'flex justify-between gap-4 border-t border-app-border pt-1 text-sm font-bold whitespace-nowrap',
+          groupedTotalsBreakdown ? 'w-56' : 'w-max',
+        )}
+      >
         <span className="text-app-text">{tr.crm.quotes.detail.grandTotalLabel}</span>
         <span className="text-app-text">{quoteGrandTotalDisplay(quote)}</span>
       </div>

@@ -11,7 +11,7 @@ import { Table, type TableColumn } from '../../components/ui/table';
 import { TextField } from '../../components/ui/text-field';
 import { convertCurrencyAmount, getProduct } from '../../lib/api';
 import { parseDecimalInput } from '../../lib/decimal-input';
-import type { GroupPriceValues } from '../../lib/group-price';
+import { DEFAULT_GROUP_VAT_PCT, type GroupPriceValues } from '../../lib/group-price';
 import {
   computeLineTotal,
   formatCurrencyAmount,
@@ -272,27 +272,40 @@ export function QuoteItemLinesCard({
   // "Gruba fiyat ataması yap": gruplu kalemler yerine elle girilen KDV dahil grup
   // fiyatlari toplama eklenir (para birimi karisik oldugundan kalem bazli ozet
   // bu modda sadece kalem para birimine ait toplamlari + grup fiyatlarini gosterir).
-  const groupPriceSum =
+  const pricedGroups =
     isGroupedMode && groupPricingEnabled
-      ? (productGroups ?? [])
-          .filter((group) => items.some((item) => item.groupId === group.id))
-          .reduce((sum, group) => sum + (parseDecimalInput(group.price) || 0), 0)
-      : 0;
+      ? (productGroups ?? []).filter((group) => items.some((item) => item.groupId === group.id))
+      : [];
+  // Grup fiyatı KDV dahil girilir - ara toplam/KDV ayrımı grubun KDV oranıyla türetilir.
+  const groupPriceSum = pricedGroups.reduce(
+    (sum, group) => sum + (parseDecimalInput(group.price) || 0),
+    0,
+  );
+  const groupNetSum = pricedGroups.reduce(
+    (sum, group) =>
+      sum +
+      (parseDecimalInput(group.price) || 0) /
+        (1 + (parseDecimalInput(group.vatPct ?? DEFAULT_GROUP_VAT_PCT) || 0) / 100),
+    0,
+  );
   const summaryTotalsByCurrency = [...baseTotalsByCurrency];
   if (groupPriceSum > 0) {
     const currency = quoteCurrency || 'TRY';
     const existing = summaryTotalsByCurrency.find((t) => t.currency === currency);
     if (existing) {
+      const subtotal = existing.subtotal + groupNetSum;
+      const grandTotal = existing.grandTotal + groupPriceSum;
       summaryTotalsByCurrency[summaryTotalsByCurrency.indexOf(existing)] = {
         ...existing,
-        subtotal: existing.subtotal + groupPriceSum,
-        grandTotal: existing.grandTotal + groupPriceSum,
+        subtotal,
+        vatTotal: grandTotal - subtotal,
+        grandTotal,
       };
     } else {
       summaryTotalsByCurrency.push({
         currency,
-        subtotal: groupPriceSum,
-        vatTotal: 0,
+        subtotal: groupNetSum,
+        vatTotal: groupPriceSum - groupNetSum,
         grandTotal: groupPriceSum,
       });
     }
