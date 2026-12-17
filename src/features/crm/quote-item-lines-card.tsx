@@ -1,5 +1,6 @@
 import { clsx } from 'clsx';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { type DragEvent, type ReactNode, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { DecimalField } from '../../components/ui/decimal-field';
@@ -9,7 +10,7 @@ import { Select } from '../../components/ui/select';
 import { SheetTable } from '../../components/ui/sheet-table';
 import { Table, type TableColumn } from '../../components/ui/table';
 import { TextField } from '../../components/ui/text-field';
-import { convertCurrencyAmount, getProduct } from '../../lib/api';
+import { convertCurrencyAmount, getProduct, type Product } from '../../lib/api';
 import { parseDecimalInput } from '../../lib/decimal-input';
 import { DEFAULT_GROUP_VAT_PCT, type GroupPriceValues } from '../../lib/group-price';
 import {
@@ -201,6 +202,7 @@ export function QuoteItemLinesCard({
   sheetLayout = false,
 }: QuoteItemLinesCardProps) {
   const unitOptionsQuery = useUnitOptionsQuery();
+  const queryClient = useQueryClient();
 
   // Urun secilince fiyat/para birimi/marka varsayilanlarini o satira uygular -
   // quote-form-page.tsx/sales-order-create-page.tsx'teki eski handleRowProductChange
@@ -403,7 +405,15 @@ export function QuoteItemLinesCard({
           }
           value={items[row.index]?.productId}
           onChange={(productId) => {
-            onProductFreeTextChange?.(row.index, '');
+            // SKU kutusuna yazmak secili urunu birakir; o urunun adi serbest metin
+            // olarak satirda kalsin (ad hucresi bos gorunmesin) - bkz. kullanici
+            // bildirimi: SKU'su olmayan bir urunde SKU girilince ad siliniyordu.
+            const previousId = items[row.index]?.productId;
+            const keptName =
+              !productId && previousId
+                ? (queryClient.getQueryData<Product>(['products', previousId])?.name ?? '')
+                : '';
+            onProductFreeTextChange?.(row.index, keptName);
             void handleProductChange(row.index, productId ?? '');
           }}
           // Hizli urun ekleme destekleniyorsa, eslesmeyen SKU metni saklanir ve
