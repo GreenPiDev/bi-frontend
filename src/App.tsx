@@ -89,6 +89,7 @@ import { StockListPage } from './app/stock-list-page';
 import { UserStatsPage } from './app/user-stats-page';
 import { WarehouseDetailPage } from './app/warehouse-detail-page';
 import { WarehouseFormPage } from './app/warehouse-form-page';
+import { WarehouseLayoutEditorPage } from './app/warehouse-layout-editor-page';
 import { WarehousesListPage } from './app/warehouses-list-page';
 import { useMeQuery } from './features/auth/use-auth';
 import { isRootDomainHost } from './lib/root-domain';
@@ -776,6 +777,14 @@ function App() {
           element={
             <TenantPageRoute pageKey="warehouses">
               <WarehouseDetailPage />
+            </TenantPageRoute>
+          }
+        />
+        <Route
+          path="/depolar/:id/kroki"
+          element={
+            <TenantPageRoute pageKey="warehouses">
+              <WarehouseLayoutEditorPage />
             </TenantPageRoute>
           }
         />

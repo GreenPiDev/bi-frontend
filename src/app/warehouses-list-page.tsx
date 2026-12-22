@@ -1,4 +1,4 @@
-import { Pencil, Search, Trash2 } from 'lucide-react';
+import { Map, Pencil, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './app-shell';
@@ -69,6 +69,11 @@ export function WarehousesListContent() {
       required: true,
       render: (w) => (
         <div className="flex items-center gap-1">
+          <IconActionButton
+            icon={Map}
+            tooltip={tr.crm.warehouseMap.openTooltip}
+            onClick={() => navigate(`/envanter?tab=warehouseMap&warehouse=${w.id}`)}
+          />
           <IconActionButton
             icon={Pencil}
             tooltip={tr.crm.warehouses.editTooltip}

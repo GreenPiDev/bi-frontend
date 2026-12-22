@@ -1,7 +1,8 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from './app-shell';
+import { Button } from '../components/ui/button';
 import { BackLink } from '../components/ui/back-link';
 import { PageHelp } from '../components/ui/page-help';
 import { Pagination, Table, type TableColumn } from '../components/ui/table';
@@ -40,6 +41,7 @@ const COLUMNS: TableColumn<WarehouseStockRow>[] = [
 export function WarehouseDetailPage() {
   const { id = '' } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const backTo = (location.state as { from?: string } | null)?.from ?? '/depolar';
   const warehouseQuery = useWarehouseQuery(id);
   const [page, setPage] = useState(1);
@@ -71,9 +73,18 @@ export function WarehouseDetailPage() {
     <AppShell>
       <BackLink to={backTo} label={tr.crm.warehouses.detail.back} />
 
-      <div className="mt-6 flex items-center gap-2">
-        <h1 className="text-xl font-bold text-app-text">{warehouse.name}</h1>
-        <PageHelp text={tr.help.warehouseDetail} />
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-bold text-app-text">{warehouse.name}</h1>
+          <PageHelp text={tr.help.warehouseDetail} />
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => navigate(`/envanter?tab=warehouseMap&warehouse=${warehouse.id}`)}
+        >
+          {tr.crm.warehouseMap.openButton}
+        </Button>
       </div>
       {warehouse.address && <p className="mt-1 text-sm text-app-muted">{warehouse.address}</p>}
 

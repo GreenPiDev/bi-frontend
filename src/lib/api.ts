@@ -2786,6 +2786,124 @@ export function deleteWarehouse(id: string): Promise<void> {
   return request(`/warehouses/${id}`, { method: 'DELETE' });
 }
 
+/** Depo krokisi (bkz. docs/VARSAYIMLAR.md V96) - tum olculer metre. */
+interface WarehouseElementBase {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+  height: number;
+  rotation: number;
+}
+
+export interface WarehouseStorageElement extends WarehouseElementBase {
+  type: 'SHELF' | 'CABINET' | 'AREA';
+  code: string;
+  levels: number;
+  bays: number;
+}
+
+export interface WarehouseStructureElement extends WarehouseElementBase {
+  type: 'WALL' | 'COLUMN' | 'DOOR';
+}
+
+export type WarehouseLayoutElement = WarehouseStorageElement | WarehouseStructureElement;
+export type WarehouseLayoutElementType = WarehouseLayoutElement['type'];
+
+export interface WarehouseLayoutModel {
+  wallHeight: number;
+  outline: { x: number; y: number }[];
+  elements: WarehouseLayoutElement[];
+}
+
+export interface WarehouseSlot {
+  elementId: string;
+  level: number;
+  bay: number;
+}
+
+export interface WarehouseMapLocation extends WarehouseSlot {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string | null;
+  unit: string;
+  /** Urunun bu depodaki toplam miktari, gozdeki miktar degil. */
+  quantity: number;
+}
+
+export interface WarehouseMap {
+  warehouseId: string;
+  warehouseName: string;
+  /** Kroki henuz cizilmemisse 0. */
+  version: number;
+  model: WarehouseLayoutModel | null;
+  locations: WarehouseMapLocation[];
+}
+
+export interface SaveWarehouseLayoutInput {
+  baseVersion: number;
+  model: WarehouseLayoutModel;
+  force?: boolean;
+}
+
+export interface ProductLocationInput extends WarehouseSlot {
+  productId: string;
+}
+
+export interface ProductLocationSearchResult {
+  productId: string;
+  productName: string;
+  sku: string | null;
+  unit: string;
+  warehouses: {
+    warehouseId: string;
+    warehouseName: string;
+    quantity: number;
+    locations: (WarehouseSlot & {
+      elementCode: string;
+      elementType: WarehouseStorageElement['type'];
+    })[];
+  }[];
+}
+
+export function getWarehouseMap(warehouseId: string): Promise<WarehouseMap> {
+  return request(`/warehouses/${warehouseId}/layout`);
+}
+
+export function saveWarehouseLayout(
+  warehouseId: string,
+  input: SaveWarehouseLayoutInput,
+): Promise<WarehouseMap> {
+  return request(`/warehouses/${warehouseId}/layout`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteWarehouseLayout(warehouseId: string): Promise<void> {
+  return request(`/warehouses/${warehouseId}/layout`, { method: 'DELETE' });
+}
+
+export function createProductLocation(
+  warehouseId: string,
+  input: ProductLocationInput,
+): Promise<{ id: string }> {
+  return request(`/warehouses/${warehouseId}/locations`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteProductLocation(warehouseId: string, locationId: string): Promise<void> {
+  return request(`/warehouses/${warehouseId}/locations/${locationId}`, { method: 'DELETE' });
+}
+
+export function searchProductLocations(q: string): Promise<ProductLocationSearchResult[]> {
+  return request(`/warehouse-locations/search?${new URLSearchParams({ q }).toString()}`);
+}
+
 /**
  * Pano cizim kutuphanesi komponenti (bkz. docs/VARSAYIMLAR.md V52, Faz D3) - tenant
  * bazinda, built-in satirlar "drawings" modulu acilinca otomatik kopyalanir

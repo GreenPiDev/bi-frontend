@@ -6,6 +6,7 @@ import { ProductsListContent } from './products-list-page';
 import { StockHistoryContent } from './stock-history-page';
 import { StockHoldingCostLogContent } from './stock-holding-cost-log-page';
 import { StockListContent } from './stock-list-page';
+import { WarehouseMapContent } from './warehouse-map-content';
 import { WarehousesListContent } from './warehouses-list-page';
 import { HorizontalTabPanel, type HorizontalTabItem } from '../components/ui/horizontal-tab-panel';
 import { PageHelp } from '../components/ui/page-help';
@@ -87,6 +88,11 @@ export function InventoryManagementPage() {
             key: 'warehouses',
             label: tr.inventory.tabs.warehouses,
             content: <WarehousesListContent />,
+          },
+          {
+            key: 'warehouseMap',
+            label: tr.inventory.tabs.warehouseMap,
+            content: <WarehouseMapContent />,
           },
         ]
       : []),

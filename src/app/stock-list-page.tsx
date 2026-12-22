@@ -4,11 +4,13 @@ import {
   ChevronDown,
   ChevronUp,
   Filter,
+  MapPin,
   Minus,
   Plus,
   Search,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AppShell } from './app-shell';
 import { Button } from '../components/ui/button';
 import { CircleIconButton } from '../components/ui/circle-icon-button';
@@ -20,6 +22,7 @@ import { PageHelp } from '../components/ui/page-help';
 import { Select } from '../components/ui/select';
 import { SortPicker, type SortPickerOption } from '../components/ui/sort-picker';
 import { Tooltip } from '../components/ui/tooltip';
+import { hasPermission } from '../features/auth/permissions';
 import { useColumnVisibility } from '../features/auth/use-column-visibility';
 import { useMeQuery } from '../features/auth/use-auth';
 import { useBrandOptionsQuery } from '../features/crm/use-brand-options';
@@ -35,6 +38,9 @@ import { useDebouncedValue } from '../lib/use-debounced-value';
 import { tr } from '../i18n/tr';
 
 function StockWarehouseBreakdown({ item }: { item: StockItem }) {
+  const navigate = useNavigate();
+  const meQuery = useMeQuery();
+  const canViewWarehouses = hasPermission(meQuery.data?.permissions, 'warehouses', 'VIEW');
   const [transferringFromWarehouseId, setTransferringFromWarehouseId] = useState<string | null>(
     null,
   );
@@ -61,11 +67,24 @@ function StockWarehouseBreakdown({ item }: { item: StockItem }) {
       className: 'w-px',
       required: true,
       render: (w) => (
-        <IconActionButton
-          icon={ArrowLeftRight}
-          tooltip={tr.crm.stock.breakdown.transferTooltip}
-          onClick={() => setTransferringFromWarehouseId(w.warehouseId)}
-        />
+        <div className="flex items-center gap-1">
+          {canViewWarehouses && (
+            <IconActionButton
+              icon={MapPin}
+              tooltip={tr.crm.stock.breakdown.locateTooltip}
+              onClick={() =>
+                navigate(
+                  `/envanter?tab=warehouseMap&warehouse=${w.warehouseId}&product=${item.productId}`,
+                )
+              }
+            />
+          )}
+          <IconActionButton
+            icon={ArrowLeftRight}
+            tooltip={tr.crm.stock.breakdown.transferTooltip}
+            onClick={() => setTransferringFromWarehouseId(w.warehouseId)}
+          />
+        </div>
       ),
     },
   ];
