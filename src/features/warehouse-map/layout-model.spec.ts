@@ -3,7 +3,6 @@ import type { WarehouseLayoutModel, WarehouseStorageElement } from '../../lib/ap
 import {
   createElement,
   duplicateElement,
-  findLayoutProblem,
   isOutside,
   isSimplePolygon,
   nextCode,
@@ -13,6 +12,7 @@ import {
   snapDoorToWall,
   snapToGuides,
 } from './layout-model';
+import { findLayoutProblem, isInSpace, nextSpaceName, spacesOverlap } from './layout-checks';
 import { elementBoxes, slotAt, slotBox } from './scene-boxes';
 
 function shelf(overrides: Partial<WarehouseStorageElement> = {}): WarehouseStorageElement {
@@ -33,7 +33,16 @@ function shelf(overrides: Partial<WarehouseStorageElement> = {}): WarehouseStora
 }
 
 function layout(elements: WarehouseLayoutModel['elements'] = []): WarehouseLayoutModel {
-  return { wallHeight: 4, outline: rectangleOutline(20, 10), elements };
+  return {
+    wallHeight: 4,
+    spaces: [{ name: 'Mekan 1', outline: rectangleOutline(20, 10) }],
+    elements,
+  };
+}
+
+/** A second building 5 m to the right of the first one. */
+function annex(): { x: number; y: number }[] {
+  return rectangleOutline(6, 6).map((p) => ({ x: p.x + 25, y: p.y }));
 }
 
 describe('outline geometry', () => {
@@ -100,20 +109,67 @@ describe('elements', () => {
       height: 2,
       rotation: 0,
     };
-    expect(snapDoorToWall(door, layout().outline)).toMatchObject({ x: 20, y: 4, rotation: 90 });
+    expect(snapDoorToWall(door, [rectangleOutline(20, 10)])).toMatchObject({
+      x: 20,
+      y: 4,
+      rotation: 90,
+    });
+    // The nearest wall of any space wins.
+    expect(snapDoorToWall({ ...door, x: 25.4 }, [rectangleOutline(20, 10), annex()])).toMatchObject(
+      { x: 25, rotation: 90 },
+    );
   });
 
   it('flags elements that stick out, but not ones flush with a wall', () => {
-    const { outline } = layout();
-    expect(isOutside(shelf({ x: 1, y: 0.3 }), outline)).toBe(false);
-    expect(isOutside(shelf({ x: 0.5, y: 0.3 }), outline)).toBe(true);
+    const outlines = [rectangleOutline(20, 10)];
+    expect(isOutside(shelf({ x: 1, y: 0.3 }), outlines)).toBe(false);
+    expect(isOutside(shelf({ x: 0.5, y: 0.3 }), outlines)).toBe(true);
+  });
+
+  it('accepts an element in any space, but not one between two spaces', () => {
+    const outlines = [rectangleOutline(20, 10), annex()];
+    expect(isOutside(shelf({ x: 27, y: 3 }), outlines)).toBe(false);
+    expect(isOutside(shelf({ x: 22.5, y: 3 }), outlines)).toBe(true);
+    expect(isInSpace(shelf({ x: 27, y: 3 }), annex())).toBe(true);
+    expect(isInSpace(shelf(), annex())).toBe(false);
+  });
+});
+
+describe('spaces', () => {
+  it('lets spaces stand apart or share a wall, but not overlap', () => {
+    const main = rectangleOutline(20, 10);
+    expect(spacesOverlap(main, annex())).toBe(false);
+    expect(
+      spacesOverlap(
+        main,
+        rectangleOutline(5, 10).map((p) => ({ ...p, x: p.x + 20 })),
+      ),
+    ).toBe(false);
+    expect(
+      spacesOverlap(
+        main,
+        rectangleOutline(5, 4).map((p) => ({ ...p, x: p.x + 18 })),
+      ),
+    ).toBe(true);
+    expect(spacesOverlap(main, rectangleOutline(2, 2))).toBe(true);
+  });
+
+  it('names a new space after the ones already there', () => {
+    expect(nextSpaceName([])).toBe('Mekan 1');
+    expect(nextSpaceName([{ name: 'Mekan 2', outline: [] }])).toBe('Mekan 3');
   });
 });
 
 describe('findLayoutProblem', () => {
   it('reports what the backend would reject', () => {
     expect(findLayoutProblem(layout([shelf()]))).toBeNull();
-    expect(findLayoutProblem({ ...layout(), outline: [] })).toEqual({ kind: 'outline' });
+    expect(findLayoutProblem({ ...layout(), spaces: [] })).toEqual({ kind: 'outline' });
+    expect(
+      findLayoutProblem({
+        ...layout(),
+        spaces: [...layout().spaces, { name: 'B', outline: rectangleOutline(4, 4) }],
+      }),
+    ).toEqual({ kind: 'spacesOverlap' });
     expect(findLayoutProblem(layout([shelf({ code: ' ' })]))).toMatchObject({ kind: 'emptyCode' });
     expect(findLayoutProblem(layout([shelf(), shelf({ id: 's2', code: 'a1' })]))).toMatchObject({
       kind: 'duplicateCode',

@@ -1,12 +1,19 @@
 import { clsx } from 'clsx';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import type { WarehouseLayoutModel, WarehouseMap, WarehouseSlot } from '../../lib/api';
+import type {
+  WarehouseLayoutModel,
+  WarehouseMap,
+  WarehouseMapLocation,
+  WarehouseSlot,
+} from '../../lib/api';
 import { tr } from '../../i18n/tr';
 import { boundsOf, elementCorners, isStorage, slotKey } from './layout-model';
 import { PlanCanvas } from './plan-canvas';
 import { startPlanDrag } from './plan-drag';
-import { PlanElement, PlanFloor } from './plan-element';
+import { PlanElement } from './plan-element';
+import { PlanSpaces } from './plan-spaces';
 import { ShelfPanel } from './shelf-panel';
+import { StorageHoverCard } from './storage-hover-card';
 import { slotLabel } from './slot-label';
 
 const WarehouseScene3d = lazy(() => import('./warehouse-scene-3d'));
@@ -15,6 +22,14 @@ const strings = tr.crm.warehouseMap;
 interface Selection {
   elementId: string;
   slot: WarehouseSlot | null;
+}
+
+interface Hover {
+  elementId: string;
+  /** Set when the pointer is on one slot's box (3D); null: the whole element. */
+  slot: WarehouseSlot | null;
+  clientX: number;
+  clientY: number;
 }
 
 interface WarehouseMapViewProps {
@@ -41,6 +56,7 @@ export function WarehouseMapView({
   // undefined = nothing chosen by hand yet, so the first place of the product is shown.
   const [chosen, setChosen] = useState<Selection | null | undefined>(undefined);
   const [chosenFocus, setChosenFocus] = useState<WarehouseSlot | null>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
 
   const highlighted = useMemo(
     () => (productId ? locations.filter((location) => location.productId === productId) : []),
@@ -48,13 +64,42 @@ export function WarehouseMapView({
   );
   const highlightedKeys = useMemo(() => new Set(highlighted.map(slotKey)), [highlighted]);
   const bounds = useMemo(
-    () => boundsOf([...model.outline, ...model.elements.flatMap(elementCorners)]),
+    () =>
+      boundsOf([
+        ...model.spaces.flatMap((space) => space.outline),
+        ...model.elements.flatMap(elementCorners),
+      ]),
     [model],
   );
   const storageById = useMemo(
     () => new Map(model.elements.filter(isStorage).map((element) => [element.id, element])),
     [model],
   );
+
+  const locationsByElement = useMemo(() => {
+    const groups = new Map<string, WarehouseMapLocation[]>();
+    for (const location of locations) {
+      groups.set(location.elementId, [...(groups.get(location.elementId) ?? []), location]);
+    }
+    return groups;
+  }, [locations]);
+
+  // Only elements that hold products get a card; dragging (a pressed button) hides it.
+  const handleHover = useCallback(
+    (target: { elementId: string; slot: WarehouseSlot | null } | null, x: number, y: number) =>
+      setHover(
+        target && locationsByElement.has(target.elementId)
+          ? { ...target, clientX: x, clientY: y }
+          : null,
+      ),
+    [locationsByElement],
+  );
+  const hoveredElement = hover ? storageById.get(hover.elementId) : undefined;
+  const hoveredLocations = useMemo(() => {
+    const onElement = hover ? locationsByElement.get(hover.elementId) : undefined;
+    const slot = hover?.slot;
+    return slot ? onElement?.filter((l) => slotKey(l) === slotKey(slot)) : onElement;
+  }, [hover, locationsByElement]);
 
   const firstPlace = highlighted.at(0) ?? null;
   const focus = chosenFocus ?? firstPlace;
@@ -117,6 +162,16 @@ export function WarehouseMapView({
         </div>
       )}
 
+      {hoveredElement && hoveredLocations && hoveredLocations.length > 0 && hover && (
+        <StorageHoverCard
+          element={hoveredElement}
+          locations={hoveredLocations}
+          slot={hover.slot}
+          clientX={hover.clientX}
+          clientY={hover.clientY}
+        />
+      )}
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="h-[60vh] min-h-96">
           {mode === '2d' ? (
@@ -127,7 +182,7 @@ export function WarehouseMapView({
             >
               {(metresPerPixel) => (
                 <>
-                  <PlanFloor outline={model.outline} />
+                  <PlanSpaces spaces={model.spaces} metresPerPixel={metresPerPixel} />
                   {model.elements.map((element) => (
                     <PlanElement
                       key={element.id}
@@ -138,9 +193,17 @@ export function WarehouseMapView({
                       {...(isStorage(element)
                         ? {
                             onActivate: () => setChosen({ elementId: element.id, slot: null }),
+                            onPointerMove: (event) =>
+                              handleHover(
+                                event.buttons === 0 ? { elementId: element.id, slot: null } : null,
+                                event.clientX,
+                                event.clientY,
+                              ),
+                            onPointerLeave: () => setHover(null),
                             onPointerDown: (event) => {
                               if (event.button !== 0) return;
                               event.stopPropagation();
+                              setHover(null);
                               startPlanDrag(event, metresPerPixel, {
                                 onMove: () => {},
                                 onEnd: (moved) => {
@@ -167,6 +230,7 @@ export function WarehouseMapView({
                   selected={selected}
                   focus={focus}
                   onSelect={selectSlot}
+                  onHover={handleHover}
                 />
               </Suspense>
             </div>

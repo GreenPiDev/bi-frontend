@@ -1,7 +1,9 @@
 import { clsx } from 'clsx';
-import { Trash2, X } from 'lucide-react';
+import { Pencil, Trash2, X } from 'lucide-react';
+import { useState } from 'react';
 import { IconActionButton } from '../../components/ui/icon-action-button';
 import { useToast } from '../../components/ui/toast-context';
+import { Tooltip } from '../../components/ui/tooltip';
 import {
   ApiError,
   type WarehouseMapLocation,
@@ -10,10 +12,14 @@ import {
 } from '../../lib/api';
 import { tr } from '../../i18n/tr';
 import { AddProductToSlot } from './add-product-to-slot';
+import { LocationQuantityModal } from './location-quantity-modal';
 import { slotKey } from './layout-model';
 import { ShelfFrontView } from './shelf-front-view';
 import { slotLabel } from './slot-label';
-import { useDeleteProductLocationMutation } from './use-warehouse-map';
+import {
+  useDeleteProductLocationMutation,
+  useUpdateProductLocationMutation,
+} from './use-warehouse-map';
 
 const strings = tr.crm.warehouseMap;
 const metres = (value: number) =>
@@ -43,6 +49,13 @@ export function ShelfPanel({
 }: ShelfPanelProps) {
   const toast = useToast();
   const deleteMutation = useDeleteProductLocationMutation(warehouseId);
+  const updateMutation = useUpdateProductLocationMutation(warehouseId);
+  const [editing, setEditing] = useState<WarehouseMapLocation | null>(null);
+  /** Amount of a product in all its slots in this warehouse, optionally leaving one out. */
+  const placedOf = (productId: string, exceptId?: string) =>
+    locations
+      .filter((l) => l.productId === productId && l.id !== exceptId)
+      .reduce((sum, l) => sum + (l.quantity ?? 0), 0);
   const onElement = locations.filter((location) => location.elementId === element.id);
   const selectedKey = selectedSlot && slotKey(selectedSlot);
   const visible = selectedKey
@@ -55,6 +68,21 @@ export function ShelfPanel({
       onError: (error) =>
         toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError),
     });
+  }
+
+  function handleEdit(quantity: number | null) {
+    if (!editing) return;
+    updateMutation.mutate(
+      { locationId: editing.id, quantity },
+      {
+        onSuccess: () => {
+          setEditing(null);
+          toast.success(strings.panel.editSuccess);
+        },
+        onError: (error) =>
+          toast.error(error instanceof ApiError ? error.message : tr.common.unexpectedError),
+      },
+    );
   }
 
   return (
@@ -116,20 +144,46 @@ export function ShelfPanel({
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
-                  <p className="text-xs text-app-muted">
-                    {strings.panel.warehouseTotal}:{' '}
-                    {strings.quantity(location.quantity, location.unit)}
-                  </p>
+                  <Tooltip content={strings.panel.quantityTooltip}>
+                    <span className="text-sm text-app-text">
+                      <span className="font-semibold">
+                        {location.quantity === null
+                          ? '–'
+                          : new Intl.NumberFormat('tr-TR').format(location.quantity)}
+                      </span>
+                      <span className="text-app-muted">
+                        {' / '}
+                        {strings.quantity(location.stockQuantity, location.unit)}
+                      </span>
+                    </span>
+                  </Tooltip>
+                  {placedOf(location.productId) > location.stockQuantity + 1e-9 && (
+                    <p className="text-xs text-app-danger">
+                      {strings.panel.overPlaced(
+                        strings.quantity(placedOf(location.productId), location.unit),
+                        strings.quantity(location.stockQuantity, location.unit),
+                      )}
+                    </p>
+                  )}
                 </div>
                 {canEdit && (
-                  <IconActionButton
-                    icon={Trash2}
-                    iconSize={16}
-                    variant="danger"
-                    tooltip={strings.panel.removeTooltip}
-                    disabled={deleteMutation.isPending}
-                    onClick={() => handleRemove(location)}
-                  />
+                  <div className="flex shrink-0 gap-1">
+                    <IconActionButton
+                      icon={Pencil}
+                      iconSize={16}
+                      tooltip={strings.panel.editQuantityTooltip}
+                      disabled={updateMutation.isPending}
+                      onClick={() => setEditing(location)}
+                    />
+                    <IconActionButton
+                      icon={Trash2}
+                      iconSize={16}
+                      variant="danger"
+                      tooltip={strings.panel.removeTooltip}
+                      disabled={deleteMutation.isPending}
+                      onClick={() => handleRemove(location)}
+                    />
+                  </div>
                 )}
               </li>
             ))}
@@ -143,10 +197,25 @@ export function ShelfPanel({
             key={slotKey(selectedSlot)}
             warehouseId={warehouseId}
             slot={selectedSlot}
+            slotText={slotLabel(element, selectedSlot)}
           />
         ) : (
           <p className="text-xs text-app-muted">{strings.panel.selectSlotHint}</p>
         ))}
+
+      {editing && (
+        <LocationQuantityModal
+          mode="edit"
+          subtitle={`${editing.productName} · ${slotLabel(element, editing)}`}
+          unit={editing.unit}
+          stock={editing.stockQuantity}
+          elsewhere={placedOf(editing.productId, editing.id)}
+          initialQuantity={editing.quantity}
+          isPending={updateMutation.isPending}
+          onSubmit={handleEdit}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

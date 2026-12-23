@@ -22,6 +22,8 @@ interface PlanElementProps {
   /** Slots of this element to light up (levels share one spot on the plan). */
   highlighted?: WarehouseSlot[];
   onPointerDown?: (event: PointerEvent<SVGGElement>) => void;
+  onPointerMove?: (event: PointerEvent<SVGGElement>) => void;
+  onPointerLeave?: (event: PointerEvent<SVGGElement>) => void;
   /** Keyboard activation; also makes the element focusable. */
   onActivate?: () => void;
 }
@@ -34,6 +36,8 @@ export function PlanElement({
   isInvalid,
   highlighted = [],
   onPointerDown,
+  onPointerMove,
+  onPointerLeave,
   onActivate,
 }: PlanElementProps) {
   const { width, depth, x, y, rotation } = element;
@@ -54,6 +58,8 @@ export function PlanElement({
   return (
     <g
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
       className={clsx(
         'outline-none [&:focus-visible>g>rect:first-child]:stroke-app-text',
         onPointerDown && 'cursor-pointer',
@@ -101,8 +107,10 @@ export function PlanElement({
             x2={width / 2}
             y1={depth / 2}
             y2={depth / 2}
-            className={SHAPE_CLASSES[element.type]}
-            strokeWidth={4}
+            // A colour of its own, so the front reads at a glance while placing (V96).
+            className="stroke-app-chart-series-3"
+            strokeWidth={5}
+            strokeLinecap="round"
             {...line}
           />
         )}
@@ -147,18 +155,5 @@ export function PlanElement({
         </text>
       )}
     </g>
-  );
-}
-
-/** The warehouse floor with its outer walls. */
-export function PlanFloor({ outline }: { outline: { x: number; y: number }[] }) {
-  return (
-    <polygon
-      points={outline.map((p) => `${p.x},${p.y}`).join(' ')}
-      className="fill-app-surface stroke-app-text"
-      strokeWidth={5}
-      strokeLinejoin="round"
-      vectorEffect="non-scaling-stroke"
-    />
   );
 }

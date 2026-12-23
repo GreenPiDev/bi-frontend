@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WarehouseLayoutModel, WarehouseSlot } from '../../lib/api';
 import { tr } from '../../i18n/tr';
-import { WarehouseScene } from './warehouse-scene';
+import { WarehouseScene, type SceneHover } from './warehouse-scene';
 
 const strings = tr.crm.warehouseMap;
 
@@ -23,6 +23,7 @@ export interface WarehouseScene3dProps {
   /** The camera flies here whenever this object changes. */
   focus: WarehouseSlot | null;
   onSelect: (slot: WarehouseSlot) => void;
+  onHover: (target: SceneHover | null, clientX: number, clientY: number) => void;
 }
 
 /** 3D view of the warehouse. Default export so the page can load three.js on demand. */
@@ -33,6 +34,7 @@ export default function WarehouseScene3d({
   selected,
   focus,
   onSelect,
+  onHover,
 }: WarehouseScene3dProps) {
   const [isSupported] = useState(supportsWebGl);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,6 +54,10 @@ export default function WarehouseScene3d({
   useEffect(() => {
     if (sceneRef.current) sceneRef.current.onSelect = onSelect;
   }, [onSelect]);
+
+  useEffect(() => {
+    if (sceneRef.current) sceneRef.current.onHover = onHover;
+  }, [onHover]);
 
   useEffect(() => {
     sceneRef.current?.frameAll(model);

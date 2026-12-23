@@ -3,11 +3,13 @@ import { Button } from '../../components/ui/button';
 import { useToast } from '../../components/ui/toast-context';
 import type { WarehouseLayoutModel } from '../../lib/api';
 import { tr } from '../../i18n/tr';
+import { nextSpaceName, spacesOverlap } from './layout-checks';
 import { boundsOf, distance, isSimplePolygon, snapToGuides, type Point } from './layout-model';
 import { PlanCanvas } from './plan-canvas';
 import { isKeyForOthers } from './plan-drag';
 import { PlanElement } from './plan-element';
 import { PlanLengthLabel } from './plan-length-label';
+import { PlanSpaces } from './plan-spaces';
 
 const strings = tr.crm.warehouseMap.editor.drawing;
 const CLOSE_DISTANCE_PX = 14;
@@ -17,29 +19,41 @@ const EMPTY_BOUNDS = { minX: 0, minY: 0, maxX: 30, maxY: 18 };
 interface OutlineDrawingProps {
   /** Existing plan, shown faintly while its walls are redrawn. */
   model: WarehouseLayoutModel;
+  /** Index of the space being redrawn; null: a new space. */
+  space: number | null;
   onFinish: (outline: Point[]) => void;
   onCancel: () => void;
 }
 
 /** Corner-by-corner drawing of the outer walls. */
-export function OutlineDrawing({ model, onFinish, onCancel }: OutlineDrawingProps) {
+export function OutlineDrawing({ model, space, onFinish, onCancel }: OutlineDrawingProps) {
   const toast = useToast();
   const [points, setPoints] = useState<Point[]>([]);
   const [cursor, setCursor] = useState<Point | null>(null);
-  const [bounds] = useState(() =>
-    model.outline.length > 0 ? boundsOf(model.outline) : EMPTY_BOUNDS,
-  );
+  const others = model.spaces.filter((_, i) => i !== space);
+  const [bounds] = useState(() => {
+    const corners = model.spaces.flatMap((s) => s.outline);
+    if (corners.length === 0) return EMPTY_BOUNDS;
+    const b = boundsOf(corners);
+    // A new space usually goes beside the others: leave room for it.
+    const extra = space === null ? Math.max(b.maxX - b.minX, 10) * 0.6 : 0;
+    return { ...b, maxX: b.maxX + extra };
+  });
   const last = points.at(-1);
 
   function finish(corners: Point[]) {
-    if (isSimplePolygon(corners)) onFinish(corners);
-    else toast.error(strings.crossing);
+    if (!isSimplePolygon(corners)) toast.error(strings.crossing);
+    else if (others.some((other) => spacesOverlap(other.outline, corners))) {
+      toast.error(strings.overlap);
+    } else onFinish(corners);
   }
 
   const snapped = (raw: Point, metresPerPixel: number) =>
     snapToGuides(
       raw,
-      [last, points.at(0)].filter((p) => p !== undefined),
+      [last, points.at(0), ...others.flatMap((other) => other.outline)].filter(
+        (p) => p !== undefined,
+      ),
       GUIDE_TOLERANCE_PX * metresPerPixel,
     );
 
@@ -73,7 +87,19 @@ export function OutlineDrawing({ model, onFinish, onCancel }: OutlineDrawingProp
   return (
     <div className="mt-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-64 flex-1 text-sm text-app-muted">{strings.hint}</p>
+        <p className="min-w-64 flex-1 text-sm text-app-muted">
+          {others.length > 0 && (
+            <span className="font-semibold text-app-text">
+              {strings.newSpaceHint(
+                space === null
+                  ? nextSpaceName(model.spaces)
+                  : model.spaces[space].name.trim() ||
+                      tr.crm.warehouseMap.editor.spaces.defaultName(space + 1),
+              )}{' '}
+            </span>
+          )}
+          {strings.hint}
+        </p>
         <Button type="button" disabled={points.length < 3} onClick={() => finish(points)}>
           {strings.finish}
         </Button>
@@ -92,12 +118,14 @@ export function OutlineDrawing({ model, onFinish, onCancel }: OutlineDrawingProp
       <PlanCanvas
         bounds={bounds}
         crosshair
+        rulers
         className="h-[70vh] min-h-96"
         onBackgroundClick={handleClick}
         onHover={(raw, metresPerPixel) => setCursor(snapped(raw, metresPerPixel))}
       >
         {(mpp) => (
           <>
+            <PlanSpaces spaces={others} metresPerPixel={mpp} faint />
             <g pointerEvents="none" opacity={0.35}>
               {model.elements.map((element) => (
                 <PlanElement key={element.id} element={element} metresPerPixel={mpp} />

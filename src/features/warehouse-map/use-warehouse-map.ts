@@ -4,14 +4,28 @@ import {
   deleteProductLocation,
   deleteWarehouseLayout,
   getWarehouseMap,
+  listWarehouseProducts,
   saveWarehouseLayout,
   searchProductLocations,
+  updateProductLocation,
   type ProductLocationInput,
   type SaveWarehouseLayoutInput,
 } from '../../lib/api';
 
 const mapKey = (warehouseId: string) => ['warehouse-map', warehouseId];
 const SEARCH_KEY = ['warehouse-location-search'];
+const productsKey = (warehouseId: string) => ['warehouse-products', warehouseId];
+
+export function useWarehouseProductsQuery(
+  warehouseId: string,
+  params: { page: number; pageSize: number; q?: string },
+) {
+  return useQuery({
+    queryKey: [...productsKey(warehouseId), params],
+    queryFn: () => listWarehouseProducts(warehouseId, params),
+    placeholderData: keepPreviousData,
+  });
+}
 
 export function useWarehouseMapQuery(warehouseId: string | undefined) {
   return useQuery({
@@ -37,6 +51,7 @@ export function useSaveWarehouseLayoutMutation(warehouseId: string) {
     onSuccess: (map) => {
       queryClient.setQueryData(mapKey(warehouseId), map);
       void queryClient.invalidateQueries({ queryKey: SEARCH_KEY });
+      void queryClient.invalidateQueries({ queryKey: productsKey(warehouseId) });
     },
   });
 }
@@ -45,6 +60,7 @@ function useInvalidateLocations(warehouseId: string) {
   const queryClient = useQueryClient();
   return () => {
     void queryClient.invalidateQueries({ queryKey: SEARCH_KEY });
+    void queryClient.invalidateQueries({ queryKey: productsKey(warehouseId) });
     return queryClient.invalidateQueries({ queryKey: mapKey(warehouseId) });
   };
 }
@@ -69,6 +85,15 @@ export function useDeleteProductLocationMutation(warehouseId: string) {
   const invalidate = useInvalidateLocations(warehouseId);
   return useMutation({
     mutationFn: (locationId: string) => deleteProductLocation(warehouseId, locationId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateProductLocationMutation(warehouseId: string) {
+  const invalidate = useInvalidateLocations(warehouseId);
+  return useMutation({
+    mutationFn: ({ locationId, quantity }: { locationId: string; quantity: number | null }) =>
+      updateProductLocation(warehouseId, locationId, quantity),
     onSuccess: invalidate,
   });
 }

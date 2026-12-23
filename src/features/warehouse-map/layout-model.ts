@@ -86,11 +86,11 @@ export function signedArea(points: Point[]): number {
   );
 }
 
-function cross(o: Point, a: Point, b: Point): number {
+export function cross(o: Point, a: Point, b: Point): number {
   return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
 
-function onSegment(a: Point, b: Point, p: Point): boolean {
+export function onSegment(a: Point, b: Point, p: Point): boolean {
   return (
     p.x >= Math.min(a.x, b.x) &&
     p.x <= Math.max(a.x, b.x) &&
@@ -128,7 +128,11 @@ export function isSimplePolygon(points: Point[]): boolean {
   return true;
 }
 
-function distanceToSegment(p: Point, a: Point, b: Point): { distance: number; point: Point } {
+export function distanceToSegment(
+  p: Point,
+  a: Point,
+  b: Point,
+): { distance: number; point: Point } {
   const length2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
   const t =
     length2 === 0
@@ -138,7 +142,7 @@ function distanceToSegment(p: Point, a: Point, b: Point): { distance: number; po
   return { distance: distance(p, point), point };
 }
 
-function isInside(p: Point, polygon: Point[]): boolean {
+export function isInside(p: Point, polygon: Point[]): boolean {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const a = polygon[i];
@@ -150,16 +154,25 @@ function isInside(p: Point, polygon: Point[]): boolean {
   return inside;
 }
 
-/** True when any corner sticks out of the warehouse. Doors sit on the wall, so they never do. */
-export function isOutside(element: WarehouseLayoutElement, outline: Point[]): boolean {
-  if (element.type === 'DOOR' || outline.length < 3) return false;
-  return elementCorners(element).some(
-    (corner) =>
-      !isInside(corner, outline) &&
-      outline.every(
-        (a, i) => distanceToSegment(corner, a, outline[(i + 1) % outline.length]).distance > 0.05,
-      ),
+/** Inside the polygon or on its walls (within 5 cm). */
+function isWithin(point: Point, outline: Point[]): boolean {
+  return (
+    isInside(point, outline) ||
+    outline.some(
+      (a, i) => distanceToSegment(point, a, outline[(i + 1) % outline.length]).distance <= 0.05,
+    )
   );
+}
+
+/**
+ * True unless the element stands wholly inside one of the spaces. Doors sit on a wall, so
+ * they never count as outside.
+ */
+export function isOutside(element: WarehouseLayoutElement, outlines: Point[][]): boolean {
+  const drawn = outlines.filter((outline) => outline.length >= 3);
+  if (element.type === 'DOOR' || drawn.length === 0) return false;
+  const corners = elementCorners(element);
+  return !drawn.some((outline) => corners.every((corner) => isWithin(corner, outline)));
 }
 
 export function rectangleOutline(width: number, depth: number): Point[] {
@@ -219,25 +232,31 @@ export function snapElement<T extends WarehouseLayoutElement>(element: T): T {
 /** Puts a door onto the nearest outer wall, turned along it, when one is close enough. */
 export function snapDoorToWall<T extends WarehouseLayoutElement>(
   door: T,
-  outline: Point[],
+  outlines: Point[][],
   reach = 1.5,
 ): T {
   let best: { distance: number; point: Point; angle: number } | null = null;
-  outline.forEach((a, i) => {
-    const b = outline[(i + 1) % outline.length];
-    const hit = distanceToSegment(door, a, b);
-    if (hit.distance <= reach && (!best || hit.distance < best.distance)) {
-      best = { ...hit, angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI };
-    }
-  });
+  for (const outline of outlines) {
+    outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const hit = distanceToSegment(door, a, b);
+      if (hit.distance <= reach && (!best || hit.distance < best.distance)) {
+        best = { ...hit, angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI };
+      }
+    });
+  }
   if (!best) return snapElement(door);
   const { point, angle } = best as { point: Point; angle: number };
   return { ...door, x: round(point.x), y: round(point.y), rotation: normalizeAngle(angle) };
 }
 
-export function placeElement<T extends WarehouseLayoutElement>(element: T, outline: Point[]): T {
-  return element.type === 'DOOR' ? snapDoorToWall(element, outline) : snapElement(element);
+export function placeElement<T extends WarehouseLayoutElement>(element: T, outlines: Point[][]): T {
+  return element.type === 'DOOR' ? snapDoorToWall(element, outlines) : snapElement(element);
 }
+
+/** The outer walls of every space. */
+export const outlinesOf = (model: WarehouseLayoutModel): Point[][] =>
+  model.spaces.map((space) => space.outline);
 
 export const normalizeCode = (code: string) => code.trim().toLocaleUpperCase('tr');
 
@@ -280,12 +299,12 @@ export function createElement(
     const height = Math.min(size.height, model.wallHeight);
     return placeElement(
       { ...base, ...size, height, type, code: nextCode(codeBase, model) },
-      model.outline,
+      outlinesOf(model),
     );
   }
   const height =
     type === 'DOOR' ? Math.min(DEFAULTS.DOOR.height, model.wallHeight) : model.wallHeight;
-  return placeElement({ ...base, ...DEFAULTS[type], height, type }, model.outline);
+  return placeElement({ ...base, ...DEFAULTS[type], height, type }, outlinesOf(model));
 }
 
 /** A copy standing right beside the original, so repeating it builds a row of shelves. */
@@ -296,22 +315,4 @@ export function duplicateElement(
   const at = toPlan(element, { x: element.width, y: 0 });
   const copy = { ...element, id: createId(), x: round(at.x), y: round(at.y) };
   return isStorage(copy) ? { ...copy, code: nextCode(copy.code, model) } : copy;
-}
-
-export type LayoutProblem =
-  | { kind: 'outline' }
-  | { kind: 'emptyCode'; elementId: string }
-  | { kind: 'duplicateCode'; elementId: string; code: string };
-
-/** The first thing that would make the backend reject the plan. */
-export function findLayoutProblem(model: WarehouseLayoutModel): LayoutProblem | null {
-  if (!isSimplePolygon(model.outline)) return { kind: 'outline' };
-  const seen = new Set<string>();
-  for (const element of model.elements.filter(isStorage)) {
-    const code = normalizeCode(element.code);
-    if (!code) return { kind: 'emptyCode', elementId: element.id };
-    if (seen.has(code)) return { kind: 'duplicateCode', elementId: element.id, code: element.code };
-    seen.add(code);
-  }
-  return null;
 }

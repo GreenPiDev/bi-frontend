@@ -13,9 +13,10 @@ import { useMeQuery } from '../features/auth/use-auth';
 import { LayoutEditor } from '../features/warehouse-map/layout-editor';
 import {
   findLayoutProblem,
-  rectangleOutline,
+  nextSpaceName,
   type LayoutProblem,
-} from '../features/warehouse-map/layout-model';
+} from '../features/warehouse-map/layout-checks';
+import { rectangleOutline } from '../features/warehouse-map/layout-model';
 import { LayoutStartForm } from '../features/warehouse-map/layout-start-form';
 import { OutlineDrawing } from '../features/warehouse-map/outline-drawing';
 import type { EditorSelection } from '../features/warehouse-map/outline-handles';
@@ -30,14 +31,13 @@ import { useUnsavedChangesGuard } from '../lib/use-unsaved-changes-guard';
 import { tr } from '../i18n/tr';
 
 const strings = tr.crm.warehouseMap.editor;
-const EMPTY_MODEL: WarehouseLayoutModel = { wallHeight: 4, outline: [], elements: [] };
+const EMPTY_MODEL: WarehouseLayoutModel = { wallHeight: 4, spaces: [], elements: [] };
 
 const mapPath = (warehouseId: string) => `/envanter?tab=warehouseMap&warehouse=${warehouseId}`;
 
 function problemMessage(problem: LayoutProblem): string {
-  return problem.kind === 'duplicateCode'
-    ? strings.problems.duplicateCode(problem.code)
-    : strings.problems[problem.kind];
+  if (problem.kind === 'duplicateCode') return strings.problems.duplicateCode(problem.code);
+  return strings.problems[problem.kind];
 }
 
 function Editor({ map }: { map: WarehouseMap }) {
@@ -46,17 +46,19 @@ function Editor({ map }: { map: WarehouseMap }) {
   const [savedModel, setSavedModel] = useState(map.model ?? EMPTY_MODEL);
   const { model, change, undo, redo, canUndo, canRedo } = useLayoutHistory(savedModel);
   const [selection, setSelection] = useState<EditorSelection>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
+  /** Space whose walls are being drawn; null: a new space. undefined: not drawing. */
+  const [drawing, setDrawing] = useState<number | null | undefined>(undefined);
+  const isDrawing = drawing !== undefined;
   const [orphans, setOrphans] = useState<{ count: number; products: string[] } | null>(null);
   const saveMutation = useSaveWarehouseLayoutMutation(map.warehouseId);
   const isDirty = model !== savedModel;
   const guard = useUnsavedChangesGuard(isDirty);
-  const hasOutline = model.outline.length > 0;
+  const hasOutline = model.spaces.length > 0;
 
   function save(force: boolean) {
     const problem = findLayoutProblem(model);
     if (problem) {
-      if (problem.kind !== 'outline') setSelection({ kind: 'element', id: problem.elementId });
+      if ('elementId' in problem) setSelection({ kind: 'element', id: problem.elementId });
       toast.error(problemMessage(problem));
       return;
     }
@@ -124,11 +126,18 @@ function Editor({ map }: { map: WarehouseMap }) {
       {isDrawing ? (
         <OutlineDrawing
           model={model}
-          onCancel={() => setIsDrawing(false)}
+          space={drawing}
+          onCancel={() => setDrawing(undefined)}
           onFinish={(outline) => {
-            change((current) => ({ ...current, outline }));
+            change((current) => ({
+              ...current,
+              spaces:
+                drawing === null
+                  ? [...current.spaces, { name: nextSpaceName(current.spaces), outline }]
+                  : current.spaces.with(drawing, { ...current.spaces[drawing], outline }),
+            }));
             setSelection(null);
-            setIsDrawing(false);
+            setDrawing(undefined);
           }}
         />
       ) : hasOutline ? (
@@ -139,7 +148,7 @@ function Editor({ map }: { map: WarehouseMap }) {
           onChange={change}
           onUndo={undo}
           onRedo={redo}
-          onRedraw={() => setIsDrawing(true)}
+          onDraw={setDrawing}
         />
       ) : (
         <LayoutStartForm
@@ -147,12 +156,12 @@ function Editor({ map }: { map: WarehouseMap }) {
             change((current) => ({
               ...current,
               wallHeight: height,
-              outline: rectangleOutline(width, depth),
+              spaces: [{ name: nextSpaceName([]), outline: rectangleOutline(width, depth) }],
             }))
           }
           onDraw={(height) => {
             change((current) => ({ ...current, wallHeight: height }));
-            setIsDrawing(true);
+            setDrawing(null);
           }}
         />
       )}

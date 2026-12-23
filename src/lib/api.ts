@@ -2811,9 +2811,15 @@ export interface WarehouseStructureElement extends WarehouseElementBase {
 export type WarehouseLayoutElement = WarehouseStorageElement | WarehouseStructureElement;
 export type WarehouseLayoutElementType = WarehouseLayoutElement['type'];
 
+/** Ayri bir kapali mekan (orn. ayni deponun iki binasi) - bkz. docs/VARSAYIMLAR.md V99. */
+export interface WarehouseSpace {
+  name: string;
+  outline: { x: number; y: number }[];
+}
+
 export interface WarehouseLayoutModel {
   wallHeight: number;
-  outline: { x: number; y: number }[];
+  spaces: WarehouseSpace[];
   elements: WarehouseLayoutElement[];
 }
 
@@ -2829,8 +2835,10 @@ export interface WarehouseMapLocation extends WarehouseSlot {
   productName: string;
   sku: string | null;
   unit: string;
-  /** Urunun bu depodaki toplam miktari, gozdeki miktar degil. */
-  quantity: number;
+  /** Bu gozdeki miktar; girilmemisse null. */
+  quantity: number | null;
+  /** Urunun bu depodaki toplam stogu. */
+  stockQuantity: number;
 }
 
 export interface WarehouseMap {
@@ -2850,6 +2858,7 @@ export interface SaveWarehouseLayoutInput {
 
 export interface ProductLocationInput extends WarehouseSlot {
   productId: string;
+  quantity: number | null;
 }
 
 export interface ProductLocationSearchResult {
@@ -2864,6 +2873,8 @@ export interface ProductLocationSearchResult {
     locations: (WarehouseSlot & {
       elementCode: string;
       elementType: WarehouseStorageElement['type'];
+      /** Bu gozdeki miktar; girilmemisse null. */
+      quantity: number | null;
     })[];
   }[];
 }
@@ -2896,8 +2907,42 @@ export function createProductLocation(
   });
 }
 
+export function updateProductLocation(
+  warehouseId: string,
+  locationId: string,
+  quantity: number | null,
+): Promise<void> {
+  return request(`/warehouses/${warehouseId}/locations/${locationId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ quantity }),
+  });
+}
+
 export function deleteProductLocation(warehouseId: string, locationId: string): Promise<void> {
   return request(`/warehouses/${warehouseId}/locations/${locationId}`, { method: 'DELETE' });
+}
+
+/** Kroki sayfasindaki tablo: depoda stogu olan veya bir goze konmus her urun (V98). */
+export interface WarehouseProductRow {
+  productId: string;
+  productName: string;
+  sku: string | null;
+  unit: string;
+  /** Stok kaydi yoksa null. */
+  stockQuantity: number | null;
+  locations: (WarehouseSlot & { id: string; quantity: number | null })[];
+}
+
+export function listWarehouseProducts(
+  warehouseId: string,
+  params: { page: number; pageSize: number; q?: string },
+): Promise<PagedResult<WarehouseProductRow>> {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+  });
+  if (params.q) query.set('q', params.q);
+  return request(`/warehouses/${warehouseId}/products?${query.toString()}`);
 }
 
 export function searchProductLocations(q: string): Promise<ProductLocationSearchResult[]> {

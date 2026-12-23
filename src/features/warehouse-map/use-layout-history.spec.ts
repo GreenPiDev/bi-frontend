@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useLayoutHistory } from './use-layout-history';
 
-const initial = { wallHeight: 4, outline: [], elements: [] };
+const initial = { wallHeight: 4, spaces: [], elements: [] };
 
 describe('useLayoutHistory', () => {
   it('undoes a whole drag in one step and returns the very same saved model', () => {

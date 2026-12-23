@@ -6,7 +6,7 @@ import type {
   WarehouseSlot,
   WarehouseStorageElement,
 } from '../../lib/api';
-import { boundsOf, isStorage, rotatePoint, signedArea } from './layout-model';
+import { boundsOf, isStorage, rotatePoint, signedArea, slotKey, type Point } from './layout-model';
 import {
   displayHeight,
   elementBoxes,
@@ -30,6 +30,7 @@ const WALL_COLOR = 0xeef0f4;
 const WALL_BASE_COLOR = 0x5b6b81;
 const HIGHLIGHT_COLOR = 0xff5a1f;
 const SELECTION_COLOR = 0x2a78d6;
+const HOVER_COLOR = 0x06b6d4;
 const CLICK_TOLERANCE_PX = 5;
 const FLIGHT_MS = 900;
 
@@ -55,6 +56,9 @@ function elementBox(element: WarehouseLayoutElement): Omit<SceneBox, 'kind'> {
     rotation: element.rotation,
   };
 }
+
+const allCorners = (model: WarehouseLayoutModel): Point[] =>
+  model.spaces.flatMap((space) => space.outline);
 
 function disposeTree(root: THREE.Object3D): void {
   root.traverse((node) => {
@@ -105,12 +109,12 @@ function labelSprite(text: string): THREE.Sprite {
  * The outer walls as inward-facing planes: the ones between the viewer and the room face
  * away and are not drawn, so the inside is visible from every angle (a doll's house).
  */
-function outerWalls(model: WarehouseLayoutModel): THREE.BufferGeometry {
-  const points = signedArea(model.outline) > 0 ? model.outline : [...model.outline].reverse();
+function outerWalls(outline: Point[], wallHeight: number): THREE.BufferGeometry {
+  const points = signedArea(outline) > 0 ? outline : [...outline].reverse();
   const positions: number[] = [];
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length];
-    const h = model.wallHeight;
+    const h = wallHeight;
     positions.push(a.x, 0, a.y, b.x, 0, b.y, b.x, h, b.y);
     positions.push(a.x, 0, a.y, b.x, h, b.y, a.x, h, a.y);
   });
@@ -128,9 +132,19 @@ interface Flight {
   toTarget: THREE.Vector3;
 }
 
+export interface SceneHover {
+  elementId: string;
+  slot: WarehouseSlot | null;
+}
+
 /** Imperative three.js view of a warehouse; React only feeds it data (warehouse-scene-3d.tsx). */
 export class WarehouseScene {
   onSelect: (slot: WarehouseSlot) => void = () => {};
+  /**
+   * What is under the pointer, called on every pointer move: an occupied slot's box, a
+   * storage element elsewhere (slot null), or nothing.
+   */
+  onHover: (target: SceneHover | null, clientX: number, clientY: number) => void = () => {};
 
   private readonly container: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
@@ -140,15 +154,21 @@ export class WarehouseScene {
   private readonly building = new THREE.Group();
   private readonly markers = new THREE.Group();
   private readonly selection = new THREE.Group();
+  private readonly hoverGroup = new THREE.Group();
+  private hoveredKey: string | null = null;
   private readonly sun = new THREE.DirectionalLight(0xffffff, 2);
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private storage: WarehouseStorageElement[] = [];
   private pickMesh: THREE.InstancedMesh | null = null;
+  /** One invisible box per occupied slot, in the order of `goodsSlots`. */
+  private goodsPickMesh: THREE.InstancedMesh | null = null;
+  private goodsSlots: WarehouseSlot[] = [];
   private flight: Flight | null = null;
   private needsRender = true;
   private frame = 0;
   private press: { x: number; y: number } | null = null;
+  private readonly raycaster = new THREE.Raycaster();
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -172,6 +192,7 @@ export class WarehouseScene {
       this.building,
       this.markers,
       this.selection,
+      this.hoverGroup,
     );
 
     this.controls = new OrbitControls(this.camera, canvas);
@@ -184,6 +205,8 @@ export class WarehouseScene {
 
     canvas.addEventListener('pointerdown', this.handlePointerDown);
     canvas.addEventListener('pointerup', this.handlePointerUp);
+    canvas.addEventListener('pointermove', this.handlePointerMove);
+    canvas.addEventListener('pointerleave', this.handlePointerLeave);
     this.resizeObserver = new ResizeObserver(this.handleResize);
     this.resizeObserver.observe(container);
     this.handleResize();
@@ -208,6 +231,10 @@ export class WarehouseScene {
     this.addLabels();
     this.pickMesh = this.createPickMesh();
     if (this.pickMesh) this.building.add(this.pickMesh);
+    this.goodsSlots = [...slotsByElement.values()].flat();
+    this.goodsPickMesh = this.createGoodsPickMesh();
+    if (this.goodsPickMesh) this.building.add(this.goodsPickMesh);
+    this.setHovered(null);
     this.placeSun(model);
     this.renderer.shadowMap.needsUpdate = true;
     this.requestRender();
@@ -215,7 +242,7 @@ export class WarehouseScene {
 
   /** Shows the whole warehouse from above one corner. */
   frameAll(model: WarehouseLayoutModel): void {
-    const bounds = boundsOf(model.outline);
+    const bounds = boundsOf(allCorners(model));
     const target = new THREE.Vector3(
       (bounds.minX + bounds.maxX) / 2,
       0,
@@ -300,8 +327,10 @@ export class WarehouseScene {
     disposeTree(this.selection);
     const element = this.storage.find((e) => e.id === selected?.elementId);
     if (element && selected) {
-      this.addOutline(elementBox(element), 1);
-      if (selected.slot) this.addOutline(slotBox(element, selected.slot), 1);
+      this.addOutline(this.selection, elementBox(element), SELECTION_COLOR);
+      if (selected.slot) {
+        this.addOutline(this.selection, slotBox(element, selected.slot), SELECTION_COLOR);
+      }
     }
     this.requestRender();
   }
@@ -313,6 +342,7 @@ export class WarehouseScene {
     disposeTree(this.building);
     disposeTree(this.markers);
     disposeTree(this.selection);
+    disposeTree(this.hoverGroup);
     this.sun.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -320,7 +350,13 @@ export class WarehouseScene {
   }
 
   private addShell(model: WarehouseLayoutModel): void {
-    const shape = new THREE.Shape(model.outline.map((p) => new THREE.Vector2(p.x, p.y)));
+    for (const space of model.spaces) this.addSpaceShell(space.outline, model.wallHeight);
+  }
+
+  /** Floor, walls and kerb of one closed space. */
+  private addSpaceShell(outline: Point[], wallHeight: number): void {
+    if (outline.length < 3) return;
+    const shape = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)));
     const floor = new THREE.Mesh(
       new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2),
       new THREE.MeshStandardMaterial({
@@ -331,12 +367,12 @@ export class WarehouseScene {
     );
     floor.receiveShadow = true;
     const walls = new THREE.Mesh(
-      outerWalls(model),
+      outerWalls(outline, wallHeight),
       new THREE.MeshStandardMaterial({ color: WALL_COLOR, roughness: 0.95 }),
     );
     // A low kerb keeps the footprint readable where a wall is not drawn.
-    const kerb = model.outline.map((a, i): Omit<SceneBox, 'kind'> => {
-      const b = model.outline[(i + 1) % model.outline.length];
+    const kerb = outline.map((a, i): Omit<SceneBox, 'kind'> => {
+      const b = outline[(i + 1) % outline.length];
       return {
         x: (a.x + b.x) / 2,
         y: 0.05,
@@ -370,21 +406,42 @@ export class WarehouseScene {
     }
   }
 
-  private addOutline(box: Omit<SceneBox, 'kind'>, opacity: number): void {
+  private addOutline(group: THREE.Group, box: Omit<SceneBox, 'kind'>, color: number): void {
     const cube = new THREE.BoxGeometry(1.01, 1.01, 1.01);
     const lines = new THREE.LineSegments(
       new THREE.EdgesGeometry(cube),
-      new THREE.LineBasicMaterial({
-        color: SELECTION_COLOR,
-        depthTest: false,
-        transparent: true,
-        opacity,
-      }),
+      new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true }),
     );
     cube.dispose();
     lines.applyMatrix4(matrixOf(box));
     lines.renderOrder = 9;
-    this.selection.add(lines);
+    group.add(lines);
+  }
+
+  /** Outlines the hovered slot's box and tints it, so it is clear which one is meant. */
+  private setHovered(target: SceneHover | null): void {
+    const key = target?.slot ? slotKey(target.slot) : null;
+    if (key === this.hoveredKey) return;
+    this.hoveredKey = key;
+    disposeTree(this.hoverGroup);
+    const element = target?.slot && this.storage.find((e) => e.id === target.elementId);
+    if (element && target.slot) {
+      const box = slotBox(element, target.slot);
+      this.addOutline(this.hoverGroup, box, HOVER_COLOR);
+      const tint = new THREE.Mesh(
+        new THREE.BoxGeometry(1.02, 1.02, 1.02),
+        new THREE.MeshBasicMaterial({
+          color: HOVER_COLOR,
+          transparent: true,
+          opacity: 0.3,
+          depthWrite: false,
+        }),
+      );
+      tint.applyMatrix4(matrixOf(box));
+      tint.renderOrder = 8;
+      this.hoverGroup.add(tint);
+    }
+    this.requestRender();
   }
 
   private instanced(boxes: Omit<SceneBox, 'kind'>[], color: number) {
@@ -413,8 +470,19 @@ export class WarehouseScene {
     return mesh;
   }
 
+  private createGoodsPickMesh(): THREE.InstancedMesh | null {
+    const boxes = this.goodsSlots.flatMap((slot) => {
+      const element = this.storage.find((e) => e.id === slot.elementId);
+      return element ? [slotBox(element, slot)] : [];
+    });
+    if (boxes.length === 0 || boxes.length !== this.goodsSlots.length) return null;
+    const mesh = this.instanced(boxes, 0);
+    mesh.visible = false;
+    return mesh;
+  }
+
   private placeSun(model: WarehouseLayoutModel): void {
-    const bounds = boundsOf(model.outline);
+    const bounds = boundsOf(allCorners(model));
     const radius = Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 + 1;
     const cx = (bounds.minX + bounds.maxX) / 2;
     const cz = (bounds.minY + bounds.maxY) / 2;
@@ -452,21 +520,61 @@ export class WarehouseScene {
   private readonly handlePointerUp = (event: PointerEvent): void => {
     const press = this.press;
     this.press = null;
-    if (!press || !this.pickMesh || event.button !== 0) return;
+    if (!press || event.button !== 0) return;
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_TOLERANCE_PX) return;
+    const goods = this.goodsAt(event);
+    if (goods) {
+      this.onSelect(goods);
+      return;
+    }
+    const hit = this.pickAt(event, this.pickMesh);
+    const element = hit?.instanceId === undefined ? undefined : this.storage[hit.instanceId];
+    if (hit && element) this.onSelect(slotAt(element, hit.point));
+  };
+
+  /** Shows a pointer over clickable storage elements; skipped while orbiting. */
+  private readonly handlePointerMove = (event: PointerEvent): void => {
+    const target = event.buttons === 0 ? this.hoverAt(event) : null;
+    if (event.buttons === 0) this.renderer.domElement.style.cursor = target ? 'pointer' : '';
+    this.setHovered(target);
+    this.onHover(target, event.clientX, event.clientY);
+  };
+
+  private readonly handlePointerLeave = (event: PointerEvent): void => {
+    this.renderer.domElement.style.cursor = '';
+    this.setHovered(null);
+    this.onHover(null, event.clientX, event.clientY);
+  };
+
+  private hoverAt(event: PointerEvent): SceneHover | null {
+    const goods = this.goodsAt(event);
+    if (goods) return { elementId: goods.elementId, slot: goods };
+    const hit = this.pickAt(event, this.pickMesh);
+    const element = hit?.instanceId === undefined ? undefined : this.storage[hit.instanceId];
+    return element ? { elementId: element.id, slot: null } : null;
+  }
+
+  /** The occupied slot whose box is under the pointer. */
+  private goodsAt(event: PointerEvent): WarehouseSlot | undefined {
+    const hit = this.pickAt(event, this.goodsPickMesh);
+    return hit?.instanceId === undefined ? undefined : this.goodsSlots[hit.instanceId];
+  }
+
+  private pickAt(
+    event: PointerEvent,
+    mesh: THREE.InstancedMesh | null,
+  ): THREE.Intersection | undefined {
+    if (!mesh) return undefined;
     const rect = this.renderer.domElement.getBoundingClientRect();
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(
+    this.raycaster.setFromCamera(
       new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         1 - ((event.clientY - rect.top) / rect.height) * 2,
       ),
       this.camera,
     );
-    const hit = raycaster.intersectObject(this.pickMesh)[0];
-    const element = hit?.instanceId === undefined ? undefined : this.storage[hit.instanceId];
-    if (hit && element) this.onSelect(slotAt(element, hit.point));
-  };
+    return this.raycaster.intersectObject(mesh)[0];
+  }
 
   private advanceFlight(now: number): void {
     const flight = this.flight;

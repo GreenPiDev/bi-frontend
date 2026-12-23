@@ -4,13 +4,15 @@ import { round, snapToGuides, type Point } from './layout-model';
 import { startPlanDrag } from './plan-drag';
 import { PlanLengthLabel } from './plan-length-label';
 
+/** `space`: which space's walls; `index`: wall (corner → corner + 1) or corner number. */
 export type EditorSelection =
   | { kind: 'element'; id: string }
-  | { kind: 'wall'; index: number }
-  | { kind: 'corner'; index: number }
+  | { kind: 'wall'; space: number; index: number }
+  | { kind: 'corner'; space: number; index: number }
   | null;
 
 interface OutlineHandlesProps {
+  space: number;
   outline: Point[];
   metresPerPixel: number;
   selection: EditorSelection;
@@ -20,6 +22,7 @@ interface OutlineHandlesProps {
 
 /** Draggable corners, "add a corner" dots and clickable walls of the outline. */
 export function OutlineHandles({
+  space,
   outline,
   metresPerPixel: mpp,
   selection,
@@ -40,11 +43,17 @@ export function OutlineHandles({
       onMove: (dx, dy) => {
         const moved = snapToGuides({ x: from.x + dx, y: from.y + dy }, guides, 8 * mpp);
         const next = inserted ? outline.toSpliced(index, 0, moved) : outline.with(index, moved);
-        onChange((model) => ({ ...model, outline: next }), mergeKey);
-        onSelect({ kind: 'corner', index });
+        onChange(
+          (model) => ({
+            ...model,
+            spaces: model.spaces.with(space, { ...model.spaces[space], outline: next }),
+          }),
+          mergeKey,
+        );
+        onSelect({ kind: 'corner', space, index });
       },
       onEnd: (moved) => {
-        if (!moved && !inserted) onSelect({ kind: 'corner', index });
+        if (!moved && !inserted) onSelect({ kind: 'corner', space, index });
       },
     });
   }
@@ -54,7 +63,8 @@ export function OutlineHandles({
       {outline.map((a, i) => {
         const b = outline[(i + 1) % n];
         const middle = { x: round((a.x + b.x) / 2), y: round((a.y + b.y) / 2) };
-        const isSelected = selection?.kind === 'wall' && selection.index === i;
+        const isSelected =
+          selection?.kind === 'wall' && selection.space === space && selection.index === i;
         return (
           <g key={i}>
             <line
@@ -72,7 +82,7 @@ export function OutlineHandles({
               onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 event.stopPropagation();
-                onSelect({ kind: 'wall', index: i });
+                onSelect({ kind: 'wall', space, index: i });
               }}
             />
             <PlanLengthLabel from={a} to={b} metresPerPixel={mpp} />
@@ -95,7 +105,7 @@ export function OutlineHandles({
           cy={corner.y}
           r={7 * mpp}
           className={
-            selection?.kind === 'corner' && selection.index === i
+            selection?.kind === 'corner' && selection.space === space && selection.index === i
               ? 'cursor-move fill-app-brand stroke-app-brand'
               : 'cursor-move fill-app-surface stroke-app-brand'
           }

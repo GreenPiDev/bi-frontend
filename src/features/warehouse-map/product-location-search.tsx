@@ -19,13 +19,29 @@ type WarehouseHit = ProductLocationSearchResult['warehouses'][number];
 function describe(hit: WarehouseHit): string {
   if (hit.locations.length === 0) return strings.locationMissing;
   return hit.locations
-    .map((l) => slotLabel({ code: l.elementCode, type: l.elementType }, l))
+    .map((l) => {
+      const label = slotLabel({ code: l.elementCode, type: l.elementType }, l);
+      return l.quantity === null
+        ? label
+        : `${label} (${new Intl.NumberFormat('tr-TR').format(l.quantity)})`;
+    })
     .join(' | ');
 }
 
 /** "Where is this product?" across every warehouse. */
-export function ProductLocationSearch({ onPick }: { onPick: (product: PickedProduct) => void }) {
-  const [text, setText] = useState('');
+export function ProductLocationSearch({
+  onPick,
+  onTextChange,
+}: {
+  onPick: (product: PickedProduct) => void;
+  /** Every change of the typed text, e.g. to filter a list next to the search. */
+  onTextChange?: (text: string) => void;
+}) {
+  const [text, setTextState] = useState('');
+  const setText = (value: string) => {
+    setTextState(value);
+    onTextChange?.(value);
+  };
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const q = useDebouncedValue(text.trim());

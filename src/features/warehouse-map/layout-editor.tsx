@@ -16,6 +16,7 @@ import {
   elementCorners,
   isOutside,
   normalizeAngle,
+  outlinesOf,
   placeElement,
   round,
   type Point,
@@ -24,7 +25,8 @@ import { OutlineHandles, type EditorSelection } from './outline-handles';
 import { OutlineProperties } from './outline-properties';
 import { PlanCanvas } from './plan-canvas';
 import { isKeyForOthers, startPlanDrag } from './plan-drag';
-import { PlanElement, PlanFloor } from './plan-element';
+import { PlanElement } from './plan-element';
+import { PlanSpaces } from './plan-spaces';
 import type { LayoutUpdate } from './use-layout-history';
 
 const strings = tr.crm.warehouseMap;
@@ -50,7 +52,8 @@ interface LayoutEditorProps {
   onChange: (update: LayoutUpdate, mergeKey?: string) => void;
   onUndo: () => void;
   onRedo: () => void;
-  onRedraw: () => void;
+  /** Redraws the walls of one space; null draws a new one. */
+  onDraw: (space: number | null) => void;
 }
 
 /** Drag-and-drop editor for a plan whose outer walls already exist. */
@@ -61,19 +64,26 @@ export function LayoutEditor({
   onChange,
   onUndo,
   onRedo,
-  onRedraw,
+  onDraw,
 }: LayoutEditorProps) {
   /** Palette item waiting for a click on the plan. */
   const [tool, setTool] = useState<WarehouseLayoutElementType | null>(null);
   const bounds = useMemo(
-    () => boundsOf([...model.outline, ...model.elements.flatMap(elementCorners)]),
+    () =>
+      boundsOf([
+        ...model.spaces.flatMap((space) => space.outline),
+        ...model.elements.flatMap(elementCorners),
+      ]),
     [model],
   );
+  const outlines = useMemo(() => outlinesOf(model), [model]);
   const selected =
     selection?.kind === 'element' ? model.elements.find((e) => e.id === selection.id) : undefined;
   // An undo may have removed the selected wall or corner.
   const outlineSelection =
-    selection && selection.kind !== 'element' && selection.index < model.outline.length
+    selection &&
+    selection.kind !== 'element' &&
+    selection.index < (model.spaces[selection.space]?.outline.length ?? 0)
       ? selection
       : null;
 
@@ -101,9 +111,18 @@ export function LayoutEditor({
         elements: current.elements.filter((element) => element.id !== selected.id),
       }));
       onSelect(null);
-    } else if (outlineSelection?.kind === 'corner' && model.outline.length > 3) {
-      const { index } = outlineSelection;
-      onChange((current) => ({ ...current, outline: current.outline.toSpliced(index, 1) }));
+    } else if (
+      outlineSelection?.kind === 'corner' &&
+      model.spaces[outlineSelection.space].outline.length > 3
+    ) {
+      const { space, index } = outlineSelection;
+      onChange((current) => ({
+        ...current,
+        spaces: current.spaces.with(space, {
+          ...current.spaces[space],
+          outline: current.spaces[space].outline.toSpliced(index, 1),
+        }),
+      }));
       onSelect(null);
     }
   }
@@ -121,7 +140,7 @@ export function LayoutEditor({
       onMove: (dx, dy) => {
         const { x, y, rotation } = placeElement(
           { ...element, x: element.x + dx, y: element.y + dy },
-          model.outline,
+          outlines,
         );
         changeElement(element.id, { x, y, rotation }, mergeKey);
       },
@@ -203,27 +222,32 @@ export function LayoutEditor({
         <PlanCanvas
           bounds={bounds}
           crosshair={tool !== null}
+          rulers
           className="h-[70vh] min-h-96"
           onBackgroundClick={handleBackgroundClick}
         >
           {(mpp) => (
             // While placing, a click must land on the floor, not on what already stands there.
             <g className={clsx(tool && 'pointer-events-none')}>
-              <PlanFloor outline={model.outline} />
-              <OutlineHandles
-                outline={model.outline}
-                metresPerPixel={mpp}
-                selection={selection}
-                onSelect={onSelect}
-                onChange={onChange}
-              />
+              <PlanSpaces spaces={model.spaces} metresPerPixel={mpp} />
+              {model.spaces.map((space, i) => (
+                <OutlineHandles
+                  key={i}
+                  space={i}
+                  outline={space.outline}
+                  metresPerPixel={mpp}
+                  selection={selection}
+                  onSelect={onSelect}
+                  onChange={onChange}
+                />
+              ))}
               {model.elements.map((element) => (
                 <PlanElement
                   key={element.id}
                   element={element}
                   metresPerPixel={mpp}
                   isSelected={element.id === selected?.id}
-                  isInvalid={isOutside(element, model.outline)}
+                  isInvalid={isOutside(element, outlines)}
                   onActivate={() => onSelect({ kind: 'element', id: element.id })}
                   onPointerDown={(event) => handleElementPointerDown(event, element, mpp)}
                 />
@@ -254,7 +278,9 @@ export function LayoutEditor({
               selection={outlineSelection}
               onChange={onChange}
               onDeleteCorner={deleteSelection}
-              onRedraw={onRedraw}
+              onRedraw={onDraw}
+              onAddSpace={() => onDraw(null)}
+              onClearSelection={() => onSelect(null)}
             />
           )}
         </aside>

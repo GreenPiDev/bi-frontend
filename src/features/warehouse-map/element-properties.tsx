@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/button';
 import { TextField } from '../../components/ui/text-field';
 import type { WarehouseLayoutElement, WarehouseLayoutModel } from '../../lib/api';
 import { tr } from '../../i18n/tr';
-import { isOutside, isStorage, normalizeAngle, normalizeCode } from './layout-model';
+import { isOutside, isStorage, normalizeAngle, normalizeCode, outlinesOf } from './layout-model';
 import { NumberField } from './number-field';
 
 const strings = tr.crm.warehouseMap.editor.properties;
@@ -109,7 +109,7 @@ export function ElementProperties({
           />
         )}
       </div>
-      {isOutside(element, model.outline) && (
+      {isOutside(element, outlinesOf(model)) && (
         <p className="text-xs text-app-danger">{strings.outside}</p>
       )}
       {storage && storage.type !== 'AREA' && (

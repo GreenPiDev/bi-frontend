@@ -12,6 +12,7 @@ import { IconActionButton } from '../../components/ui/icon-action-button';
 import { tr } from '../../i18n/tr';
 import type { Bounds, Point } from './layout-model';
 import { startPlanDrag } from './plan-drag';
+import { PlanRulers, RULER_PX } from './plan-rulers';
 
 const MIN_SCALE = 0.002;
 const MAX_SCALE = 0.5;
@@ -36,6 +37,14 @@ function fitView(bounds: Bounds, size: { width: number; height: number }): View 
       Math.max((bounds.maxX - bounds.minX) / width, (bounds.maxY - bounds.minY) / height),
     ),
   };
+}
+
+/** Widens the bounds up and left so the fitted plan does not hide under the rulers. */
+function withRulerRoom(bounds: Bounds, size: { width: number; height: number }): Bounds {
+  const scaleX = (bounds.maxX - bounds.minX) / Math.max(size.width - 2 * FIT_PADDING_PX, 50);
+  const scaleY = (bounds.maxY - bounds.minY) / Math.max(size.height - 2 * FIT_PADDING_PX, 50);
+  const room = RULER_PX * Math.max(scaleX, scaleY);
+  return { ...bounds, minX: bounds.minX - room, minY: bounds.minY - room };
 }
 
 function clampScale(scale: number): number {
@@ -84,6 +93,8 @@ interface PlanCanvasProps {
   /** A click (not a pan) that no child claimed. */
   onBackgroundClick?: (point: Point, metresPerPixel: number) => void;
   onHover?: (point: Point, metresPerPixel: number) => void;
+  /** Tape-measure strips along the top and left edges, for drawing to size. */
+  rulers?: boolean;
   /** Children draw in metres; `metresPerPixel` keeps text and strokes constant on screen. */
   children: (metresPerPixel: number) => ReactNode;
 }
@@ -95,14 +106,16 @@ export function PlanCanvas({
   crosshair,
   onBackgroundClick,
   onHover,
+  rulers,
   children,
 }: PlanCanvasProps) {
+  const [pointer, setPointer] = useState<Point | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 800, height: 520 });
   // null = keep fitting the whole plan; set as soon as the user touches the canvas, so the
   // plan does not move under the pointer while it is being edited.
   const [ownView, setOwnView] = useState<View | null>(null);
-  const view = ownView ?? fitView(bounds, size);
+  const view = ownView ?? fitView(rulers ? withRulerRoom(bounds, size) : bounds, size);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -191,17 +204,24 @@ export function PlanCanvas({
         onPointerDownCapture={() => setOwnView(view)}
         onPointerDown={handlePointerDown}
         onPointerMove={
-          onHover &&
-          ((event) =>
-            onHover(
-              pointAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()),
-              view.scale,
-            ))
+          onHover || rulers
+            ? (event) => {
+                const point = pointAt(
+                  event.clientX,
+                  event.clientY,
+                  event.currentTarget.getBoundingClientRect(),
+                );
+                if (rulers) setPointer(point);
+                onHover?.(point, view.scale);
+              }
+            : undefined
         }
+        onPointerLeave={rulers ? () => setPointer(null) : undefined}
       >
         <Grid view={view} size={size} />
         {children(view.scale)}
       </svg>
+      {rulers && <PlanRulers view={view} size={size} pointer={pointer} />}
       <div className="absolute right-2 bottom-2 flex flex-col rounded-lg border border-app-border bg-app-surface">
         <IconActionButton
           icon={Plus}

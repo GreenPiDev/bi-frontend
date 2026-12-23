@@ -20,6 +20,7 @@ import {
   useWarehouseMapQuery,
 } from '../features/warehouse-map/use-warehouse-map';
 import { WarehouseMapView } from '../features/warehouse-map/warehouse-map-view';
+import { WarehouseProductsTable } from '../features/warehouse-map/warehouse-products-table';
 import { ApiError } from '../lib/api';
 import { tr } from '../i18n/tr';
 
@@ -35,6 +36,7 @@ export function WarehouseMapContent() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const [picked, setPicked] = useState<PickedProduct | null>(null);
+  const [searchText, setSearchText] = useState('');
   const meQuery = useMeQuery();
   const canEdit = hasPermission(meQuery.data?.permissions, 'warehouses', 'UPDATE');
 
@@ -100,7 +102,7 @@ export function WarehouseMapContent() {
       </div>
 
       <div className="my-6 flex flex-col gap-4 sm:flex-row sm:items-end">
-        <ProductLocationSearch onPick={handlePick} />
+        <ProductLocationSearch onPick={handlePick} onTextChange={setSearchText} />
         <div className="sm:w-56">
           <Select
             label={strings.warehouseLabel}
@@ -158,14 +160,26 @@ export function WarehouseMapContent() {
           <span className="sr-only">{strings.loading}</span>
         </div>
       ) : model ? (
-        <WarehouseMapView
-          key={`${map.warehouseId}:${productId ?? ''}`}
-          map={{ ...map, model }}
-          mode={mode}
-          productId={productId}
-          productName={picked?.productId === productId ? picked.productName : null}
-          canEdit={canEdit}
-        />
+        <>
+          <WarehouseMapView
+            key={`${map.warehouseId}:${productId ?? ''}`}
+            map={{ ...map, model }}
+            mode={mode}
+            productId={productId}
+            productName={picked?.productId === productId ? picked.productName : null}
+            canEdit={canEdit}
+          />
+          <WarehouseProductsTable
+            warehouseId={map.warehouseId}
+            model={model}
+            searchText={searchText}
+            onShow={(id, name) => {
+              setPicked({ productId: id, productName: name, warehouseId: map.warehouseId });
+              updateParams({ product: id });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        </>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-app-border bg-app-surface px-6 py-16 text-center">
           <h2 className="text-base font-bold text-app-text">{strings.emptyTitle}</h2>
